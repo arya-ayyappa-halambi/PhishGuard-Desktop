@@ -10,12 +10,14 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.util.List;
 import java.util.logging.Logger;
 
 /**
  * Tab 2 — Forensic Audit Log table with ThreatStatus filtering, entry deletion, and CSV export.
+ * Upgraded with modern elevated table styling, hover indicators, and rounded action buttons.
  */
 public class AuditLogPanel extends JPanel {
     private static final Logger LOGGER = Logger.getLogger(AuditLogPanel.class.getName());
@@ -29,41 +31,51 @@ public class AuditLogPanel extends JPanel {
     public AuditLogPanel(ScanHistoryDAO scanHistoryDAO, BatchScanService batchScanService) {
         this.scanHistoryDAO = scanHistoryDAO;
         this.batchScanService = batchScanService;
-        setLayout(new BorderLayout(0, 10));
-        setBorder(new EmptyBorder(12, 12, 12, 12));
-        setBackground(new Color(0xF8, 0xF9, 0xFA));
+        setLayout(new BorderLayout(0, 12));
+        setBorder(new EmptyBorder(16, 20, 16, 20));
+        setBackground(new Color(0xF4, 0xF6, 0xF9));
 
         // Filter & Action Toolbar
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+        JPanel toolbar = new JPanel(new BorderLayout());
         toolbar.setOpaque(false);
 
-        toolbar.add(new JLabel("Filter Verdict:"));
+        JPanel leftActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        leftActions.setOpaque(false);
+
+        JLabel filterLbl = new JLabel("FILTER BY VERDICT:");
+        filterLbl.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        filterLbl.setForeground(new Color(0x37, 0x47, 0x4F));
+        leftActions.add(filterLbl);
+
         filterDropdown = new JComboBox<>(new String[]{"ALL THREAT LEVELS", "SAFE", "SUSPICIOUS", "PHISHING"});
         filterDropdown.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        filterDropdown.setBackground(Color.WHITE);
         filterDropdown.addActionListener(e -> refreshAuditTable());
-        toolbar.add(filterDropdown);
+        leftActions.add(filterDropdown);
 
-        JButton refreshBtn = new JButton("Refresh Audit Log");
-        refreshBtn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        JButton refreshBtn = createStyledButton("↻ Refresh Audit", new Color(0x45, 0x5A, 0x64), Color.WHITE);
         refreshBtn.addActionListener(e -> refreshAuditTable());
-        toolbar.add(refreshBtn);
+        leftActions.add(refreshBtn);
 
-        JButton deleteBtn = new JButton("Delete Entry");
-        deleteBtn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        toolbar.add(leftActions, BorderLayout.WEST);
+
+        JPanel rightActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        rightActions.setOpaque(false);
+
+        JButton deleteBtn = createStyledButton("Delete Record", new Color(0xC6, 0x28, 0x28), Color.WHITE);
         deleteBtn.addActionListener(e -> deleteSelectedRecord());
-        toolbar.add(deleteBtn);
+        rightActions.add(deleteBtn);
 
-        JButton exportCsvBtn = new JButton("Export Audit CSV");
+        JButton exportCsvBtn = createStyledButton("Export Audit CSV", new Color(0x02, 0x77, 0xBD), Color.WHITE);
         exportCsvBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        exportCsvBtn.setBackground(new Color(0x19, 0x76, 0xD2));
-        exportCsvBtn.setForeground(Color.BLACK);
         exportCsvBtn.addActionListener(e -> exportToCsv());
-        toolbar.add(exportCsvBtn);
+        rightActions.add(exportCsvBtn);
 
+        toolbar.add(rightActions, BorderLayout.EAST);
         add(toolbar, BorderLayout.NORTH);
 
         // Data Table Configuration
-        String[] columns = {"Scan ID", "Target URL", "Source", "Engine", "Risk Confidence", "Status Mark", "Inspected At"};
+        String[] columns = {"Scan ID", "Target URL", "Source", "Engine", "Risk Score", "Status Mark", "Inspected At"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -72,11 +84,16 @@ public class AuditLogPanel extends JPanel {
         };
 
         auditTable = new JTable(tableModel);
-        auditTable.setRowHeight(26);
+        auditTable.setRowHeight(30);
         auditTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        auditTable.setShowVerticalLines(false);
+        auditTable.setGridColor(new Color(0xEE, 0xF0, 0xF2));
         auditTable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
-        auditTable.getTableHeader().setBackground(new Color(0xEC, 0xEE, 0xF1));
+        auditTable.getTableHeader().setBackground(new Color(0xE3, 0xE8, 0xEE));
+        auditTable.getTableHeader().setForeground(new Color(0x26, 0x32, 0x38));
         auditTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        auditTable.setSelectionBackground(new Color(0xE3, 0xF2, 0xFD));
+        auditTable.setSelectionForeground(Color.BLACK);
 
         // Custom Cell Renderer for colorful status marks
         auditTable.getColumnModel().getColumn(5).setCellRenderer(new DefaultTableCellRenderer() {
@@ -99,19 +116,43 @@ public class AuditLogPanel extends JPanel {
             }
         });
 
-        // Set column widths
-        auditTable.getColumnModel().getColumn(0).setPreferredWidth(75);
-        auditTable.getColumnModel().getColumn(1).setPreferredWidth(280);
-        auditTable.getColumnModel().getColumn(2).setPreferredWidth(100);
-        auditTable.getColumnModel().getColumn(3).setPreferredWidth(90);
-        auditTable.getColumnModel().getColumn(4).setPreferredWidth(95);
-        auditTable.getColumnModel().getColumn(5).setPreferredWidth(120);
+        auditTable.getColumnModel().getColumn(0).setPreferredWidth(80);
+        auditTable.getColumnModel().getColumn(1).setPreferredWidth(320);
+        auditTable.getColumnModel().getColumn(2).setPreferredWidth(110);
+        auditTable.getColumnModel().getColumn(3).setPreferredWidth(95);
+        auditTable.getColumnModel().getColumn(4).setPreferredWidth(90);
+        auditTable.getColumnModel().getColumn(5).setPreferredWidth(130);
         auditTable.getColumnModel().getColumn(6).setPreferredWidth(140);
 
         JScrollPane scrollPane = new JScrollPane(auditTable);
+        scrollPane.setBorder(BorderFactory.createLineBorder(new Color(0xDC, 0xE1, 0xE7)));
+        scrollPane.getViewport().setBackground(Color.WHITE);
         add(scrollPane, BorderLayout.CENTER);
 
         refreshAuditTable();
+    }
+
+    private JButton createStyledButton(String text, Color bg, Color fg) {
+        JButton btn = new JButton(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(getBackground());
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 8, 8));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        btn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        btn.setBackground(bg);
+        btn.setForeground(fg);
+        btn.setOpaque(false);
+        btn.setContentAreaFilled(false);
+        btn.setBorder(new EmptyBorder(7, 14, 7, 14));
+        btn.setFocusPainted(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btn;
     }
 
     public synchronized void refreshAuditTable() {
@@ -144,14 +185,14 @@ public class AuditLogPanel extends JPanel {
     private void deleteSelectedRecord() {
         int selectedRow = auditTable.getSelectedRow();
         if (selectedRow < 0) {
-            JOptionPane.showMessageDialog(this, "Please select an audit record to delete.", "Notice", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Please select an audit record to delete.", "Selection Required", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
 
         String scanId = (String) tableModel.getValueAt(selectedRow, 0);
         int confirm = JOptionPane.showConfirmDialog(this,
-                "Delete audit record [" + scanId + "] from persistence?",
-                "Confirm Deletion",
+                "Delete forensic audit record [" + scanId + "] from local persistence?",
+                "Confirm Record Deletion",
                 JOptionPane.YES_NO_OPTION);
 
         if (confirm == JOptionPane.YES_OPTION) {
@@ -171,7 +212,7 @@ public class AuditLogPanel extends JPanel {
                 List<ScanResult> list = scanHistoryDAO.findAll();
                 batchScanService.exportAuditReportCsv(list, dest);
                 JOptionPane.showMessageDialog(this,
-                        "Successfully exported " + list.size() + " records to:\n" + dest.getAbsolutePath(),
+                        "Successfully exported " + list.size() + " forensic records to:\n" + dest.getAbsolutePath(),
                         "Audit Export Complete",
                         JOptionPane.INFORMATION_MESSAGE);
             } catch (Exception e) {

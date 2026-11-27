@@ -9,14 +9,15 @@ import com.phishguard.service.BatchScanService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.border.TitledBorder;
 import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
  * Tab 3 — Domain Blacklist Management & Batch File Ingestion (Admin Controlled).
+ * Upgraded with card-based layouts, styled inputs, and modern progress indicators.
  */
 public class BlacklistManagementPanel extends JPanel {
 
@@ -46,55 +47,74 @@ public class BlacklistManagementPanel extends JPanel {
         this.onScanResultProduced = onScanResultProduced;
         this.onAuditUpdated = onAuditUpdated;
 
-        setLayout(new BorderLayout(15, 15));
-        setBorder(new EmptyBorder(15, 15, 15, 15));
-        setBackground(new Color(0xF8, 0xF9, 0xFA));
+        setLayout(new BorderLayout(16, 16));
+        setBorder(new EmptyBorder(16, 20, 16, 20));
+        setBackground(new Color(0xF4, 0xF6, 0xF9));
 
         // Header Banner with Access Warning if non-admin
         JPanel topPanel = new JPanel(new BorderLayout());
         topPanel.setOpaque(false);
 
         accessWarningLabel = new JLabel("Security Administrator Workspace — Domain Blacklisting & Threat Ingestion");
-        accessWarningLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        accessWarningLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
         accessWarningLabel.setForeground(new Color(0x37, 0x47, 0x4F));
         topPanel.add(accessWarningLabel, BorderLayout.WEST);
 
         add(topPanel, BorderLayout.NORTH);
 
-        // Center split: Left = Blacklist Management, Right = Batch Ingestion
-        JPanel centerGrid = new JPanel(new GridLayout(1, 2, 15, 0));
+        // Center Split: Left = Blacklist Management, Right = Batch Ingestion
+        JPanel centerGrid = new JPanel(new GridLayout(1, 2, 16, 0));
         centerGrid.setOpaque(false);
 
         // --- Left: Blacklist List & Controls ---
-        JPanel leftBox = new JPanel(new BorderLayout(0, 10));
-        leftBox.setBackground(Color.WHITE);
-        leftBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder(BorderFactory.createLineBorder(new Color(0xCF, 0xD8, 0xDC)), "Active Domain Blacklist (O(1) Memory Engine)", TitledBorder.LEFT, TitledBorder.TOP, new Font("Segoe UI", Font.BOLD, 12)),
-                new EmptyBorder(10, 10, 10, 10)
-        ));
+        JPanel leftBox = new JPanel(new BorderLayout(0, 12)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Color.WHITE);
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 12, 12));
+                g2.setColor(new Color(0xDC, 0xE1, 0xE7));
+                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
+                g2.dispose();
+            }
+        };
+        leftBox.setOpaque(false);
+        leftBox.setBorder(new EmptyBorder(14, 16, 14, 16));
+
+        JLabel blHeader = new JLabel("ACTIVE DOMAIN BLACKLIST (O(1) MEMORY ENGINE)");
+        blHeader.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        blHeader.setForeground(new Color(0x26, 0x32, 0x38));
+        leftBox.add(blHeader, BorderLayout.NORTH);
 
         blacklistModel = new DefaultListModel<>();
         blacklistUIList = new JList<>(blacklistModel);
         blacklistUIList.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        blacklistUIList.setBackground(new Color(0xFA, 0xFB, 0xFD));
         blacklistUIList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        leftBox.add(new JScrollPane(blacklistUIList), BorderLayout.CENTER);
+
+        JScrollPane blScroll = new JScrollPane(blacklistUIList);
+        blScroll.setBorder(BorderFactory.createLineBorder(new Color(0xDC, 0xE1, 0xE7)));
+        leftBox.add(blScroll, BorderLayout.CENTER);
 
         JPanel domainInputPanel = new JPanel(new BorderLayout(8, 0));
         domainInputPanel.setOpaque(false);
         newDomainField = new JTextField();
         newDomainField.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        newDomainField.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0xCF, 0xD8, 0xDC), 1),
+                new EmptyBorder(6, 8, 6, 8)
+        ));
         domainInputPanel.add(newDomainField, BorderLayout.CENTER);
 
-        addDomainBtn = new JButton("Add Domain");
-        addDomainBtn.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        addDomainBtn = createStyledButton("Add Domain", new Color(0x00, 0x89, 0x7B), Color.WHITE);
         addDomainBtn.addActionListener(e -> addDomain());
         domainInputPanel.add(addDomainBtn, BorderLayout.EAST);
 
-        removeDomainBtn = new JButton("Remove Selected Domain");
-        removeDomainBtn.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        removeDomainBtn = createStyledButton("Remove Selected Domain", new Color(0xC6, 0x28, 0x28), Color.WHITE);
         removeDomainBtn.addActionListener(e -> removeSelectedDomain());
 
-        JPanel domainActions = new JPanel(new GridLayout(2, 1, 0, 6));
+        JPanel domainActions = new JPanel(new GridLayout(2, 1, 0, 8));
         domainActions.setOpaque(false);
         domainActions.add(domainInputPanel);
         domainActions.add(removeDomainBtn);
@@ -103,12 +123,25 @@ public class BlacklistManagementPanel extends JPanel {
         centerGrid.add(leftBox);
 
         // --- Right: Batch URL File Ingestion ---
-        JPanel rightBox = new JPanel(new BorderLayout(0, 12));
-        rightBox.setBackground(Color.WHITE);
-        rightBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder(BorderFactory.createLineBorder(new Color(0xCF, 0xD8, 0xDC)), "Bulk URL Ingestion & Rapid Triage", TitledBorder.LEFT, TitledBorder.TOP, new Font("Segoe UI", Font.BOLD, 12)),
-                new EmptyBorder(12, 12, 12, 12)
-        ));
+        JPanel rightBox = new JPanel(new BorderLayout(0, 12)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Color.WHITE);
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 12, 12));
+                g2.setColor(new Color(0xDC, 0xE1, 0xE7));
+                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
+                g2.dispose();
+            }
+        };
+        rightBox.setOpaque(false);
+        rightBox.setBorder(new EmptyBorder(14, 16, 14, 16));
+
+        JLabel batchHeader = new JLabel("BULK URL INGESTION & RAPID TRIAGE");
+        batchHeader.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        batchHeader.setForeground(new Color(0x26, 0x32, 0x38));
+        rightBox.add(batchHeader, BorderLayout.NORTH);
 
         JTextArea batchInfoArea = new JTextArea();
         batchInfoArea.setEditable(false);
@@ -116,16 +149,23 @@ public class BlacklistManagementPanel extends JPanel {
         batchInfoArea.setLineWrap(true);
         batchInfoArea.setWrapStyleWord(true);
         batchInfoArea.setText("""
-                Automated Batch Threat Analyzer:
+                Automated Bulk Security Pipeline:
                 
-                • Ingests plain text files (.txt) containing target URLs line by line.
-                • Dispatches all URLs through the multi-tiered Hybrid Threat Engine (Blacklist -> Cloud Threat API -> Local Weka ML).
-                • Auto-populates threat intelligence forensics into the audit log.
-                • Updates active telemetry gauges with bulk metrics.
-                • Prompts for optional immediate CSV audit export on completion.
+                • Ingests plain text files (.txt) containing URLs line-by-line.
+                • Dispatches payloads through the Hybrid Threat Engine:
+                   [1] Real-time Domain Blacklist
+                   [2] Cloud Safe Browsing API
+                   [3] Weka Random Forest ML Classifier
+                • Auto-populates forensic audits in Tab 2.
+                • One-click export of batch results to RFC 4180 CSV reports.
+                
+                Select a formatted text file to initiate high-speed batch processing.
                 """);
-        batchInfoArea.setBackground(new Color(0xFA, 0xFA, 0xFA));
-        batchInfoArea.setBorder(new EmptyBorder(10, 10, 10, 10));
+        batchInfoArea.setBackground(new Color(0xFA, 0xFB, 0xFD));
+        batchInfoArea.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0xDC, 0xE1, 0xE7)),
+                new EmptyBorder(12, 12, 12, 12)
+        ));
 
         rightBox.add(batchInfoArea, BorderLayout.CENTER);
 
@@ -138,11 +178,9 @@ public class BlacklistManagementPanel extends JPanel {
         batchProgressBar.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         bottomBatchPanel.add(batchProgressBar);
 
-        importBatchBtn = new JButton("Import URL List (.txt)");
-        importBatchBtn.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        importBatchBtn.setBackground(new Color(0x00, 0x89, 0x7B));
-        importBatchBtn.setForeground(Color.BLACK);
-        importBatchBtn.setPreferredSize(new Dimension(180, 36));
+        importBatchBtn = createStyledButton("Import URL List (.txt)", new Color(0x0D, 0x47, 0xA1), Color.WHITE);
+        importBatchBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        importBatchBtn.setPreferredSize(new Dimension(200, 36));
         importBatchBtn.addActionListener(e -> importBatchFile());
 
         JPanel importBtnPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
@@ -157,6 +195,29 @@ public class BlacklistManagementPanel extends JPanel {
 
         refreshBlacklistDisplay();
         enforcePermissions();
+    }
+
+    private JButton createStyledButton(String text, Color bg, Color fg) {
+        JButton btn = new JButton(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(getBackground());
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 8, 8));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        btn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        btn.setBackground(bg);
+        btn.setForeground(fg);
+        btn.setOpaque(false);
+        btn.setContentAreaFilled(false);
+        btn.setBorder(new EmptyBorder(7, 14, 7, 14));
+        btn.setFocusPainted(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btn;
     }
 
     public void setCurrentUser(User user) {
@@ -203,7 +264,7 @@ public class BlacklistManagementPanel extends JPanel {
     private void removeSelectedDomain() {
         String selected = blacklistUIList.getSelectedValue();
         if (selected == null) {
-            JOptionPane.showMessageDialog(this, "Select a domain to remove.", "Notice", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Select a domain to remove.", "Selection Required", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         blacklistDAO.deleteById(selected);

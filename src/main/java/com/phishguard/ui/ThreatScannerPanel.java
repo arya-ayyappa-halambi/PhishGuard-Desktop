@@ -7,7 +7,6 @@ import com.phishguard.util.UrlFeatureExtractor;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.border.TitledBorder;
 import javax.swing.text.DefaultEditorKit;
 import java.awt.*;
 import java.awt.datatransfer.Clipboard;
@@ -16,17 +15,14 @@ import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Tab 1 — Interactive Threat Scanner:
- * Features:
- * - Native macOS Command+V & Ctrl+V keystroke bindings
- * - Right-click Cut / Copy / Paste context menu
- * - Dedicated "📋 Paste from Clipboard" and "⚡ Paste & Analyze (1-Click)" action buttons
- * - Quick Test Phishing / Safe Presets dropdown for effortless 1-click verification
- * - 12-feature lexical telemetry and explainable indicators breakdown
+ * Tab 1 — Enterprise Cyber Triage Console:
+ * Features modern card elevation, rounded inputs, high-contrast action buttons,
+ * 12-feature telemetry status tiles with color tags, explainable forensics, and presets.
  */
 public class ThreatScannerPanel extends JPanel {
 
@@ -47,8 +43,9 @@ public class ThreatScannerPanel extends JPanel {
     private DefaultListModel<String> indicatorsListModel;
     private JList<String> indicatorsList;
 
-    // 12 Lexical telemetry readout labels
-    private final JLabel[] telemetryLabels = new JLabel[12];
+    // 12 Lexical telemetry readout labels and cards
+    private final JLabel[] telemetryValLabels = new JLabel[12];
+    private final JPanel[] telemetryCards = new JPanel[12];
 
     public ThreatScannerPanel(HybridThreatEngine engine,
                               Consumer<ScanResult> onResultScanned,
@@ -57,28 +54,49 @@ public class ThreatScannerPanel extends JPanel {
         this.onResultScanned = onResultScanned;
         this.onRoleChanged = onRoleChanged;
 
-        setLayout(new BorderLayout(10, 10));
-        setBorder(new EmptyBorder(12, 16, 12, 16));
-        setBackground(new Color(0xF8, 0xF9, 0xFA));
+        setLayout(new BorderLayout(14, 14));
+        setBorder(new EmptyBorder(16, 20, 16, 20));
+        setBackground(new Color(0xF4, 0xF6, 0xF9)); // Clean enterprise light-gray background
 
-        // 1. Top Ribbon: Submission Mode, Quick Preset, and Workspace Role
+        // 1. Top Configuration Ribbon
+        JPanel ribbon = createTopRibbon();
+        add(ribbon, BorderLayout.NORTH);
+
+        // 2. Center Panel: Input Card + Forensic Analytics Grid
+        JPanel centerPanel = new JPanel(new BorderLayout(0, 14));
+        centerPanel.setOpaque(false);
+
+        JPanel inputCard = createInputCard();
+        centerPanel.add(inputCard, BorderLayout.NORTH);
+
+        JPanel forensicSplit = createForensicSplit();
+        centerPanel.add(forensicSplit, BorderLayout.CENTER);
+
+        add(centerPanel, BorderLayout.CENTER);
+    }
+
+    private JPanel createTopRibbon() {
         JPanel ribbon = new JPanel(new BorderLayout(10, 0));
         ribbon.setOpaque(false);
 
-        JPanel leftRibbon = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        // Mode Radio buttons with clean styling
+        JPanel leftRibbon = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
         leftRibbon.setOpaque(false);
 
-        JLabel modeLabel = new JLabel("Mode:");
-        modeLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        JLabel modeLabel = new JLabel("SUBMISSION MODE:");
+        modeLabel.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        modeLabel.setForeground(new Color(0x37, 0x47, 0x4F));
         leftRibbon.add(modeLabel);
 
-        singleUrlRadio = new JRadioButton("Single URL", true);
+        singleUrlRadio = new JRadioButton("Single URL Link", true);
         singleUrlRadio.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         singleUrlRadio.setOpaque(false);
+        singleUrlRadio.setFocusPainted(false);
 
-        messageRadio = new JRadioButton("SMS / Email Body");
+        messageRadio = new JRadioButton("SMS / Email Text Body");
         messageRadio.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         messageRadio.setOpaque(false);
+        messageRadio.setFocusPainted(false);
 
         ButtonGroup modeGroup = new ButtonGroup();
         modeGroup.add(singleUrlRadio);
@@ -88,162 +106,284 @@ public class ThreatScannerPanel extends JPanel {
         leftRibbon.add(messageRadio);
         ribbon.add(leftRibbon, BorderLayout.WEST);
 
-        // Right Ribbon: Sample Presets & Workspace Identity
-        JPanel rightRibbon = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        // Right side: Sample Links Presets and Operator Identity
+        JPanel rightRibbon = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         rightRibbon.setOpaque(false);
 
-        JLabel presetLbl = new JLabel("Sample Links:");
+        JLabel presetLbl = new JLabel("TEST PRESETS:");
         presetLbl.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        presetLbl.setForeground(new Color(0x37, 0x47, 0x4F));
         rightRibbon.add(presetLbl);
 
         presetDropdown = new JComboBox<>(new String[]{
-                "-- Load Preset URL --",
+                "-- Select Test Sample --",
                 "PayPal Credential Phish (.xyz)",
                 "IP Address Admin Phish (IPv4)",
                 "Bank of America Session Phish",
                 "Google Legit Search (Safe)",
-                "GitHub Portal (Safe)",
+                "GitHub Repository (Safe)",
                 "BMSCE Institutional (Safe)",
-                "SMS Alert Trap Message"
+                "Urgent Banking SMS Alert"
         });
-        presetDropdown.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        presetDropdown.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        presetDropdown.setBackground(Color.WHITE);
         presetDropdown.addActionListener(e -> handlePresetSelection());
         rightRibbon.add(presetDropdown);
 
-        JLabel roleLbl = new JLabel("Identity:");
+        JLabel roleLbl = new JLabel("WORKSPACE IDENTITY:");
         roleLbl.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        roleLbl.setForeground(new Color(0x37, 0x47, 0x4F));
         rightRibbon.add(roleLbl);
 
-        roleDropdown = new JComboBox<>(new String[]{"USER (Operator)", "ADMIN (Administrator)"});
-        roleDropdown.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        roleDropdown = new JComboBox<>(new String[]{"USER (Standard Operator)", "ADMIN (Security Administrator)"});
+        roleDropdown.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        roleDropdown.setBackground(Color.WHITE);
         roleDropdown.addActionListener(e -> handleRoleSwitch());
         rightRibbon.add(roleDropdown);
 
         ribbon.add(rightRibbon, BorderLayout.EAST);
-        add(ribbon, BorderLayout.NORTH);
+        return ribbon;
+    }
 
-        // 2. Center Panel: Input Area with Quick Paste Actions & Forensic Split
-        JPanel centerPanel = new JPanel(new BorderLayout(0, 10));
-        centerPanel.setOpaque(false);
+    private JPanel createInputCard() {
+        JPanel card = new JPanel(new BorderLayout(0, 10)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Color.WHITE);
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 12, 12));
+                g2.setColor(new Color(0xDC, 0xE1, 0xE7));
+                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
+                g2.dispose();
+            }
+        };
+        card.setOpaque(false);
+        card.setBorder(new EmptyBorder(14, 16, 14, 16));
 
-        JPanel inputCard = new JPanel(new BorderLayout(0, 6));
-        inputCard.setBackground(Color.WHITE);
-        inputCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder(BorderFactory.createLineBorder(new Color(0xCF, 0xD8, 0xDC)), "Target Payload Inspection Window (Cmd+V / Ctrl+V Supported)", TitledBorder.LEFT, TitledBorder.TOP, new Font("Segoe UI", Font.BOLD, 12)),
-                new EmptyBorder(8, 8, 8, 8)
-        ));
+        // Header line
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setOpaque(false);
+        JLabel titleLabel = new JLabel("TARGET PAYLOAD INSPECTION WINDOW");
+        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        titleLabel.setForeground(new Color(0x26, 0x32, 0x38));
 
+        JLabel shortcutHint = new JLabel("Shortcut: ⌘V / Ctrl+V supported  •  Alt+V for 1-Click Check");
+        shortcutHint.setFont(new Font("Segoe UI", Font.ITALIC, 11));
+        shortcutHint.setForeground(new Color(0x78, 0x90, 0x9C));
+
+        headerPanel.add(titleLabel, BorderLayout.WEST);
+        headerPanel.add(shortcutHint, BorderLayout.EAST);
+        card.add(headerPanel, BorderLayout.NORTH);
+
+        // Text input area
         inputArea = new JTextArea(3, 50);
-        inputArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+        inputArea.setFont(new Font("JetBrains Mono", Font.PLAIN, 13));
+        if (inputArea.getFont().getFamily().equals("Dialog")) {
+            inputArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+        }
         inputArea.setLineWrap(true);
         inputArea.setWrapStyleWord(true);
+        inputArea.setBackground(new Color(0xFA, 0xFB, 0xFD));
+        inputArea.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(0xCF, 0xD8, 0xDC), 1),
+                new EmptyBorder(8, 10, 8, 10)
+        ));
         inputArea.setText("https://paypal-login-security.account-update.xyz/verify-account");
 
-        // Enable macOS Command+V and standard Ctrl+V clipboard keybindings
         configureClipboardKeyBindings(inputArea);
         attachContextMenu(inputArea);
 
-        inputCard.add(new JScrollPane(inputArea), BorderLayout.CENTER);
+        card.add(new JScrollPane(inputArea), BorderLayout.CENTER);
 
-        // Action Toolbar with 1-Click Paste & Analyze Buttons
-        JPanel actionRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        // Modern Button Row
+        JPanel actionRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 4));
         actionRow.setOpaque(false);
 
-        JButton clearBtn = new JButton("Clear");
-        clearBtn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        JButton clearBtn = createStyledButton("Clear", new Color(0x78, 0x90, 0x9C), Color.WHITE);
         clearBtn.addActionListener(e -> inputArea.setText(""));
         actionRow.add(clearBtn);
 
-        pasteBtn = new JButton("📋 Paste from Clipboard");
-        pasteBtn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        pasteBtn.setToolTipText("Paste system clipboard content into inspection window");
+        pasteBtn = createStyledButton("📋 Paste Clipboard", new Color(0x45, 0x5A, 0x64), Color.WHITE);
         pasteBtn.addActionListener(e -> pasteFromClipboard());
         actionRow.add(pasteBtn);
 
-        pasteAndAnalyzeBtn = new JButton("⚡ 1-Click Paste & Check");
+        pasteAndAnalyzeBtn = createStyledButton("⚡ 1-Click Paste & Check", new Color(0x00, 0x89, 0x7B), Color.WHITE);
         pasteAndAnalyzeBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        pasteAndAnalyzeBtn.setBackground(new Color(0x00, 0x89, 0x7B));
-        pasteAndAnalyzeBtn.setForeground(Color.BLACK);
-        pasteAndAnalyzeBtn.setToolTipText("Immediately paste system clipboard content and run threat triage");
         pasteAndAnalyzeBtn.addActionListener(e -> {
             pasteFromClipboard();
             executeAnalysis();
         });
         actionRow.add(pasteAndAnalyzeBtn);
 
-        analyzeBtn = new JButton("Analyze Threat");
+        analyzeBtn = createStyledButton("Analyze Threat", new Color(0x0D, 0x47, 0xA1), Color.WHITE);
         analyzeBtn.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        analyzeBtn.setBackground(new Color(0x0D, 0x47, 0xA1));
-        analyzeBtn.setForeground(Color.BLACK);
-        analyzeBtn.setPreferredSize(new Dimension(140, 32));
+        analyzeBtn.setPreferredSize(new Dimension(145, 34));
         analyzeBtn.addActionListener(e -> executeAnalysis());
         actionRow.add(analyzeBtn);
 
-        inputCard.add(actionRow, BorderLayout.SOUTH);
-        centerPanel.add(inputCard, BorderLayout.NORTH);
+        card.add(actionRow, BorderLayout.SOUTH);
+        return card;
+    }
 
-        // 3. Bottom Split: Left = Human-Readable Threat Indicators, Right = 12-Feature Telemetry
-        JPanel forensicSplit = new JPanel(new GridLayout(1, 2, 10, 0));
-        forensicSplit.setOpaque(false);
+    private JPanel createForensicSplit() {
+        JPanel split = new JPanel(new GridLayout(1, 2, 14, 0));
+        split.setOpaque(false);
 
-        // Left: Explainable Indicators
-        JPanel indicatorsCard = new JPanel(new BorderLayout(0, 6));
-        indicatorsCard.setBackground(Color.WHITE);
-        indicatorsCard.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder(BorderFactory.createLineBorder(new Color(0xCF, 0xD8, 0xDC)), "Top Threat & Risk Indicators", TitledBorder.LEFT, TitledBorder.TOP, new Font("Segoe UI", Font.BOLD, 12)),
-                new EmptyBorder(8, 8, 8, 8)
-        ));
+        // Left Box: Explainable Risk Indicators Card
+        JPanel indicatorsCard = new JPanel(new BorderLayout(0, 10)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Color.WHITE);
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 12, 12));
+                g2.setColor(new Color(0xDC, 0xE1, 0xE7));
+                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
+                g2.dispose();
+            }
+        };
+        indicatorsCard.setOpaque(false);
+        indicatorsCard.setBorder(new EmptyBorder(14, 16, 14, 16));
+
+        JLabel indHeader = new JLabel("TOP THREAT & RISK INDICATORS");
+        indHeader.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        indHeader.setForeground(new Color(0x26, 0x32, 0x38));
+        indicatorsCard.add(indHeader, BorderLayout.NORTH);
 
         indicatorsListModel = new DefaultListModel<>();
-        indicatorsListModel.addElement("• Ready for analysis. Click '⚡ 1-Click Paste & Check' or 'Analyze Threat'.");
+        indicatorsListModel.addElement("• System ready. Click '⚡ 1-Click Paste & Check' or select a preset link.");
         indicatorsList = new JList<>(indicatorsListModel);
         indicatorsList.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         indicatorsList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        indicatorsList.setBackground(new Color(0xFA, 0xFB, 0xFD));
+        indicatorsList.setBorder(new EmptyBorder(6, 8, 6, 8));
+
         indicatorsCard.add(new JScrollPane(indicatorsList), BorderLayout.CENTER);
+        split.add(indicatorsCard);
 
-        forensicSplit.add(indicatorsCard);
-
-        // Right: 12-Feature Telemetry
+        // Right Box: 12-Feature Lexical Telemetry Tiles
         JPanel telemetryCard = createTelemetryCard();
-        forensicSplit.add(telemetryCard);
+        split.add(telemetryCard);
 
-        centerPanel.add(forensicSplit, BorderLayout.CENTER);
-        add(centerPanel, BorderLayout.CENTER);
+        return split;
     }
 
-    /**
-     * Ensures Command+V (macOS Meta key) and Ctrl+V (Windows/Linux) work natively in JTextArea.
-     */
+    private JPanel createTelemetryCard() {
+        JPanel card = new JPanel(new BorderLayout(0, 10)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Color.WHITE);
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 12, 12));
+                g2.setColor(new Color(0xDC, 0xE1, 0xE7));
+                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
+                g2.dispose();
+            }
+        };
+        card.setOpaque(false);
+        card.setBorder(new EmptyBorder(14, 16, 14, 16));
+
+        JLabel tileHeader = new JLabel("12-FEATURE LEXICAL TELEMETRY TILES");
+        tileHeader.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        tileHeader.setForeground(new Color(0x26, 0x32, 0x38));
+        card.add(tileHeader, BorderLayout.NORTH);
+
+        JPanel grid = new JPanel(new GridLayout(3, 4, 8, 8));
+        grid.setOpaque(false);
+
+        String[] titles = {
+                "NumDots", "SubdomainDepth", "PathDepth", "UrlLength",
+                "NumHyphens", "HostHyphens", "AtSymbol (@)", "TildeSymbol (~)",
+                "Underscores", "HexPercents (%)", "QueryParams", "Direct IPv4"
+        };
+
+        for (int i = 0; i < 12; i++) {
+            JPanel p = new JPanel(new BorderLayout(0, 2)) {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(getBackground());
+                    g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 8, 8));
+                    g2.setColor(new Color(0xE0, 0xE0, 0xE0));
+                    g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 8, 8));
+                    g2.dispose();
+                }
+            };
+            p.setOpaque(false);
+            p.setBackground(new Color(0xF8, 0xFA, 0xFC));
+            p.setBorder(new EmptyBorder(6, 8, 6, 8));
+
+            JLabel title = new JLabel(titles[i]);
+            title.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+            title.setForeground(new Color(0x78, 0x90, 0x9C));
+
+            JLabel val = new JLabel("0");
+            val.setFont(new Font("Segoe UI", Font.BOLD, 14));
+            val.setForeground(new Color(0x26, 0x32, 0x38));
+
+            p.add(title, BorderLayout.NORTH);
+            p.add(val, BorderLayout.CENTER);
+
+            telemetryCards[i] = p;
+            telemetryValLabels[i] = val;
+            grid.add(p);
+        }
+
+        card.add(grid, BorderLayout.CENTER);
+        return card;
+    }
+
+    private JButton createStyledButton(String text, Color bg, Color fg) {
+        JButton btn = new JButton(text) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(getBackground());
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 8, 8));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        btn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        btn.setBackground(bg);
+        btn.setForeground(fg);
+        btn.setOpaque(false);
+        btn.setContentAreaFilled(false);
+        btn.setBorder(new EmptyBorder(7, 14, 7, 14));
+        btn.setFocusPainted(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btn;
+    }
+
     private void configureClipboardKeyBindings(JTextArea area) {
         InputMap inputMap = area.getInputMap(JComponent.WHEN_FOCUSED);
         ActionMap actionMap = area.getActionMap();
 
-        // macOS Meta (Command) + V / C / X / A
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_V, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), DefaultEditorKit.pasteAction);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), DefaultEditorKit.copyAction);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_X, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), DefaultEditorKit.cutAction);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_A, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), DefaultEditorKit.selectAllAction);
 
-        // Explicit fallback for Windows/Linux Ctrl key
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_V, ActionEvent.CTRL_MASK), DefaultEditorKit.pasteAction);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_C, ActionEvent.CTRL_MASK), DefaultEditorKit.copyAction);
     }
 
-    /**
-     * Attaches right-click contextual menu with Cut, Copy, Paste, and Clear.
-     */
     private void attachContextMenu(JTextArea area) {
         JPopupMenu popup = new JPopupMenu();
 
-        JMenuItem pasteItem = new JMenuItem("Paste (Cmd+V)");
+        JMenuItem pasteItem = new JMenuItem("Paste (⌘V)");
         pasteItem.addActionListener(e -> pasteFromClipboard());
         popup.add(pasteItem);
 
-        JMenuItem copyItem = new JMenuItem("Copy (Cmd+C)");
+        JMenuItem copyItem = new JMenuItem("Copy (⌘C)");
         copyItem.addActionListener(e -> area.copy());
         popup.add(copyItem);
 
-        JMenuItem cutItem = new JMenuItem("Cut (Cmd+X)");
+        JMenuItem cutItem = new JMenuItem("Cut (⌘X)");
         cutItem.addActionListener(e -> area.cut());
         popup.add(cutItem);
 
@@ -272,9 +412,6 @@ public class ThreatScannerPanel extends JPanel {
         });
     }
 
-    /**
-     * Reads directly from the system clipboard and populates the text area.
-     */
     private void pasteFromClipboard() {
         try {
             Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
@@ -324,48 +461,6 @@ public class ThreatScannerPanel extends JPanel {
         }
     }
 
-    private JPanel createTelemetryCard() {
-        JPanel card = new JPanel(new BorderLayout(0, 6));
-        card.setBackground(Color.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createTitledBorder(BorderFactory.createLineBorder(new Color(0xCF, 0xD8, 0xDC)), "12-Feature Lexical Telemetry Breakdown", TitledBorder.LEFT, TitledBorder.TOP, new Font("Segoe UI", Font.BOLD, 12)),
-                new EmptyBorder(8, 8, 8, 8)
-        ));
-
-        JPanel grid = new JPanel(new GridLayout(3, 4, 8, 6));
-        grid.setOpaque(false);
-
-        String[] titles = {
-                "1. NumDots", "2. SubdomainLevel", "3. PathLevel", "4. UrlLength",
-                "5. NumDash", "6. NumDashInHostname", "7. AtSymbol (@)", "8. TildeSymbol (~)",
-                "9. NumUnderscore", "10. NumPercent (%)", "11. NumQueryParams", "12. Direct IpAddress"
-        };
-
-        for (int i = 0; i < 12; i++) {
-            JPanel p = new JPanel(new BorderLayout());
-            p.setBackground(new Color(0xFA, 0xFA, 0xFA));
-            p.setBorder(BorderFactory.createLineBorder(new Color(0xEE, 0xEE, 0xEE)));
-
-            JLabel title = new JLabel(titles[i]);
-            title.setFont(new Font("Segoe UI", Font.PLAIN, 10));
-            title.setForeground(new Color(0x61, 0x61, 0x61));
-            title.setBorder(new EmptyBorder(3, 5, 0, 5));
-
-            JLabel val = new JLabel("--");
-            val.setFont(new Font("Segoe UI", Font.BOLD, 12));
-            val.setForeground(new Color(0x21, 0x21, 0x21));
-            val.setBorder(new EmptyBorder(0, 5, 3, 5));
-
-            p.add(title, BorderLayout.NORTH);
-            p.add(val, BorderLayout.SOUTH);
-            telemetryLabels[i] = val;
-            grid.add(p);
-        }
-
-        card.add(grid, BorderLayout.CENTER);
-        return card;
-    }
-
     private void handleRoleSwitch() {
         int idx = roleDropdown.getSelectedIndex();
         User user;
@@ -382,7 +477,7 @@ public class ThreatScannerPanel extends JPanel {
     public void executeAnalysis() {
         String raw = inputArea.getText();
         if (raw == null || raw.trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Please enter a URL or message to analyze, or click '📋 Paste from Clipboard'.", "Input Validation", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Please enter a URL or message to analyze, or click '⚡ 1-Click Paste & Check'.", "Input Validation", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -409,17 +504,20 @@ public class ThreatScannerPanel extends JPanel {
         String url = result.getUrl();
         UrlFeatureExtractor.LexicalFeatures f = UrlFeatureExtractor.extract(url);
         double[] values = f.toArray();
+
         for (int i = 0; i < 12; i++) {
-            telemetryLabels[i].setText(String.format("%.0f", values[i]));
-            if (i == 11 && values[i] > 0) {
-                telemetryLabels[i].setForeground(new Color(0xC6, 0x28, 0x28));
-            } else if (i == 6 && values[i] > 0) {
-                telemetryLabels[i].setForeground(new Color(0xC6, 0x28, 0x28));
+            telemetryValLabels[i].setText(String.format("%.0f", values[i]));
+            // Highlight dangerous telemetry anomalies
+            if ((i == 11 && values[i] > 0) || (i == 6 && values[i] > 0) || (i == 5 && values[i] >= 2) || (i == 1 && values[i] >= 3)) {
+                telemetryCards[i].setBackground(new Color(0xFF, 0xEB, 0xEE)); // Soft red alert
+                telemetryValLabels[i].setForeground(new Color(0xC6, 0x28, 0x28));
             } else {
-                telemetryLabels[i].setForeground(new Color(0x21, 0x21, 0x21));
+                telemetryCards[i].setBackground(new Color(0xF8, 0xFA, 0xFC));
+                telemetryValLabels[i].setForeground(new Color(0x26, 0x32, 0x38));
             }
         }
 
+        // Update Explainable Risk Indicators
         indicatorsListModel.clear();
         List<String> indicators = result.getTopRiskIndicators();
         if (indicators != null && !indicators.isEmpty()) {

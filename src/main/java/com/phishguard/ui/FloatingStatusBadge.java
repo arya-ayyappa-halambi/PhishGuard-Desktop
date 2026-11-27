@@ -10,9 +10,8 @@ import java.awt.geom.RoundRectangle2D;
 import java.util.function.Consumer;
 
 /**
- * Modern compact always-on-top desktop widget anchored in the bottom-right corner of the screen.
- * Displays immediate visual feedback pills whenever URLs or clipboard items are triaged,
- * with quick "Stop / Resume" toggle button directly on the badge.
+ * High-definition desktop corner status badge with crisp typography,
+ * smooth rounded borders, and direct pause/resume action.
  */
 public class FloatingStatusBadge extends JWindow {
 
@@ -29,53 +28,65 @@ public class FloatingStatusBadge extends JWindow {
     public FloatingStatusBadge(Consumer<Boolean> onToggleMonitoring) {
         this.onToggleMonitoring = onToggleMonitoring;
         setAlwaysOnTop(true);
-        setBackground(new Color(0, 0, 0, 0)); // Translucent window canvas
+        setBackground(new Color(0, 0, 0, 0));
 
-        badgePanel = new JPanel(new BorderLayout(10, 0)) {
+        badgePanel = new JPanel(new BorderLayout(12, 0)) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                // Shadow / outline effect
                 g2.setColor(getBackground());
                 g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 16, 16));
-                g2.setColor(new Color(255, 255, 255, 60));
-                g2.setStroke(new BasicStroke(1.5f));
+                g2.setColor(new Color(255, 255, 255, 45));
+                g2.setStroke(new BasicStroke(1.2f));
                 g2.draw(new RoundRectangle2D.Double(1, 1, getWidth() - 2, getHeight() - 2, 16, 16));
                 g2.dispose();
             }
         };
         badgePanel.setOpaque(false);
-        badgePanel.setBorder(new EmptyBorder(8, 14, 8, 14));
-        badgePanel.setBackground(new Color(0x1B, 0x5E, 0x20)); // Default safe green
+        badgePanel.setBorder(new EmptyBorder(10, 16, 10, 16));
+        badgePanel.setBackground(new Color(0x1B, 0x5E, 0x20));
 
         iconLabel = new JLabel("🛡");
-        iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 22));
+        iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 24));
         iconLabel.setForeground(Color.WHITE);
 
         JPanel textPanel = new JPanel(new GridLayout(2, 1, 0, 2));
         textPanel.setOpaque(false);
 
-        statusLabel = new JLabel("PhishGuard Auto-Scan Active");
+        statusLabel = new JLabel("PHISHGUARD AUTO-SCAN ACTIVE");
         statusLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
         statusLabel.setForeground(Color.WHITE);
 
-        detailsLabel = new JLabel("Monitoring system clipboard in background...");
+        detailsLabel = new JLabel("Monitoring clipboard streams in real-time...");
         detailsLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        detailsLabel.setForeground(new Color(230, 230, 230));
+        detailsLabel.setForeground(new Color(0xE0, 0xE0, 0xE0));
 
         textPanel.add(statusLabel);
         textPanel.add(detailsLabel);
 
-        // Quick Stop / Resume toggle button on the badge
-        toggleScanBtn = new JButton("⏹ Pause");
-        toggleScanBtn.setFont(new Font("Segoe UI", Font.BOLD, 10));
-        toggleScanBtn.setFocusPainted(false);
-        toggleScanBtn.setBackground(new Color(0, 0, 0, 80));
+        // Rounded toggle button
+        toggleScanBtn = new JButton("⏹ Pause") {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(0, 0, 0, 90));
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 8, 8));
+                g2.setColor(new Color(255, 255, 255, 80));
+                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 8, 8));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        toggleScanBtn.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        toggleScanBtn.setOpaque(false);
+        toggleScanBtn.setContentAreaFilled(false);
+        toggleScanBtn.setBorder(new EmptyBorder(4, 10, 4, 10));
         toggleScanBtn.setForeground(Color.WHITE);
-        toggleScanBtn.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(255, 255, 255, 120), 1),
-                new EmptyBorder(3, 8, 3, 8)
-        ));
+        toggleScanBtn.setFocusPainted(false);
+        toggleScanBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         toggleScanBtn.addActionListener(e -> {
             isMonitoring = !isMonitoring;
             updateMonitoringState(isMonitoring);
@@ -96,16 +107,16 @@ public class FloatingStatusBadge extends JWindow {
     public void updateMonitoringState(boolean monitoring) {
         this.isMonitoring = monitoring;
         if (!monitoring) {
-            badgePanel.setBackground(new Color(0x45, 0x5A, 0x64)); // Neutral slate gray
+            badgePanel.setBackground(new Color(0x37, 0x47, 0x4F));
             iconLabel.setText("⏸");
-            statusLabel.setText("AUTO-SCAN PAUSED");
-            detailsLabel.setText("Clipboard monitoring suspended.");
+            statusLabel.setText("AUTO-SCAN SUSPENDED");
+            detailsLabel.setText("Clipboard monitoring is currently paused.");
             toggleScanBtn.setText("▶ Resume");
         } else {
             badgePanel.setBackground(new Color(0x1B, 0x5E, 0x20));
             iconLabel.setText("🛡");
             statusLabel.setText("AUTO-SCAN ACTIVE");
-            detailsLabel.setText("Listening for copied links...");
+            detailsLabel.setText("Listening for copied URLs...");
             toggleScanBtn.setText("⏹ Pause");
         }
         pack();
@@ -123,7 +134,7 @@ public class FloatingStatusBadge extends JWindow {
         switch (status) {
             case SAFE -> {
                 iconLabel.setText("✔");
-                statusLabel.setText("SAFE LINK DETECTED");
+                statusLabel.setText("SAFE LINK VERIFIED");
             }
             case SUSPICIOUS -> {
                 iconLabel.setText("⚠");
@@ -136,8 +147,8 @@ public class FloatingStatusBadge extends JWindow {
         }
 
         String shortUrl = result.getUrl();
-        if (shortUrl.length() > 34) {
-            shortUrl = shortUrl.substring(0, 31) + "...";
+        if (shortUrl.length() > 36) {
+            shortUrl = shortUrl.substring(0, 33) + "...";
         }
         detailsLabel.setText(String.format("%s | Confidence: %.1f%%", shortUrl, result.getRiskScore() * 100.0));
 
@@ -149,7 +160,6 @@ public class FloatingStatusBadge extends JWindow {
             autoDismissTimer.stop();
         }
         autoDismissTimer = new Timer(6000, e -> {
-            // Keep visible if paused, or hide after timeout
             if (isMonitoring) {
                 setVisible(false);
             }
@@ -167,8 +177,8 @@ public class FloatingStatusBadge extends JWindow {
         int screenWidth = bounds.width - insets.right;
         int screenHeight = bounds.height - insets.bottom;
 
-        int width = Math.max(340, getPreferredSize().width);
-        int height = Math.max(55, getPreferredSize().height);
+        int width = Math.max(360, getPreferredSize().width);
+        int height = Math.max(58, getPreferredSize().height);
 
         setSize(width, height);
         setLocation(screenWidth - width - 20, screenHeight - height - 20);
