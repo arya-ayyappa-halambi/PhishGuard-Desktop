@@ -10,8 +10,8 @@ import java.awt.geom.RoundRectangle2D;
 import java.util.function.Consumer;
 
 /**
- * High-definition desktop corner status badge with crisp typography,
- * smooth rounded borders, and direct pause/resume action.
+ * High-definition desktop corner status badge with vector icons (zero emojis),
+ * clean typography, smooth rounded borders, and direct pause/resume action.
  */
 public class FloatingStatusBadge extends JWindow {
 
@@ -35,7 +35,6 @@ public class FloatingStatusBadge extends JWindow {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                // Shadow / outline effect
                 g2.setColor(getBackground());
                 g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 16, 16));
                 g2.setColor(new Color(255, 255, 255, 45));
@@ -48,9 +47,8 @@ public class FloatingStatusBadge extends JWindow {
         badgePanel.setBorder(new EmptyBorder(10, 16, 10, 16));
         badgePanel.setBackground(new Color(0x1B, 0x5E, 0x20));
 
-        iconLabel = new JLabel("🛡");
-        iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 24));
-        iconLabel.setForeground(Color.WHITE);
+        iconLabel = new JLabel();
+        iconLabel.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 24, Color.WHITE));
 
         JPanel textPanel = new JPanel(new GridLayout(2, 1, 0, 2));
         textPanel.setOpaque(false);
@@ -66,8 +64,7 @@ public class FloatingStatusBadge extends JWindow {
         textPanel.add(statusLabel);
         textPanel.add(detailsLabel);
 
-        // Rounded toggle button
-        toggleScanBtn = new JButton("⏹ Pause") {
+        toggleScanBtn = new JButton("Pause") {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -80,6 +77,8 @@ public class FloatingStatusBadge extends JWindow {
                 super.paintComponent(g);
             }
         };
+        toggleScanBtn.setIcon(new VectorIcon(VectorIcon.Type.PAUSE, 10, Color.WHITE));
+        toggleScanBtn.setIconTextGap(5);
         toggleScanBtn.setFont(new Font("Segoe UI", Font.BOLD, 11));
         toggleScanBtn.setOpaque(false);
         toggleScanBtn.setContentAreaFilled(false);
@@ -108,16 +107,18 @@ public class FloatingStatusBadge extends JWindow {
         this.isMonitoring = monitoring;
         if (!monitoring) {
             badgePanel.setBackground(new Color(0x37, 0x47, 0x4F));
-            iconLabel.setText("⏸");
+            iconLabel.setIcon(new VectorIcon(VectorIcon.Type.PAUSE, 22, Color.WHITE));
             statusLabel.setText("AUTO-SCAN SUSPENDED");
             detailsLabel.setText("Clipboard monitoring is currently paused.");
-            toggleScanBtn.setText("▶ Resume");
+            toggleScanBtn.setText("Resume");
+            toggleScanBtn.setIcon(new VectorIcon(VectorIcon.Type.PLAY, 10, Color.WHITE));
         } else {
             badgePanel.setBackground(new Color(0x1B, 0x5E, 0x20));
-            iconLabel.setText("🛡");
+            iconLabel.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 22, Color.WHITE));
             statusLabel.setText("AUTO-SCAN ACTIVE");
             detailsLabel.setText("Listening for copied URLs...");
-            toggleScanBtn.setText("⏹ Pause");
+            toggleScanBtn.setText("Pause");
+            toggleScanBtn.setIcon(new VectorIcon(VectorIcon.Type.PAUSE, 10, Color.WHITE));
         }
         pack();
         positionInBottomRight();
@@ -133,15 +134,15 @@ public class FloatingStatusBadge extends JWindow {
 
         switch (status) {
             case SAFE -> {
-                iconLabel.setText("✔");
+                iconLabel.setIcon(new VectorIcon(VectorIcon.Type.CHECK, 24, Color.WHITE));
                 statusLabel.setText("SAFE LINK VERIFIED");
             }
             case SUSPICIOUS -> {
-                iconLabel.setText("⚠");
+                iconLabel.setIcon(new VectorIcon(VectorIcon.Type.ALERT, 24, Color.WHITE));
                 statusLabel.setText("SUSPICIOUS LINK FLAGGED");
             }
             case PHISHING -> {
-                iconLabel.setText("✖");
+                iconLabel.setIcon(new VectorIcon(VectorIcon.Type.CROSS, 24, Color.WHITE));
                 statusLabel.setText("CRITICAL PHISHING BLOCKED");
             }
         }
