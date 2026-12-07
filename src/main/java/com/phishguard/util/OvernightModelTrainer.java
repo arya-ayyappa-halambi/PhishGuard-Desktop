@@ -96,8 +96,8 @@ public class OvernightModelTrainer {
         // Step 4: Train candidate RandomForest models using all CPU cores
         int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
         int[][] configs = dryRun
-                ? new int[][]{{60, 14}, {100, 18}}
-                : new int[][]{{150, 18}, {250, 24}};
+                ? new int[][]{{60, 12}, {100, 14}}
+                : new int[][]{{150, 14}, {220, 16}};
 
         RandomForest bestModel = null;
         Evaluation bestEval = null;

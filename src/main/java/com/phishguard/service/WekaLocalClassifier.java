@@ -86,7 +86,7 @@ public class WekaLocalClassifier implements ThreatClassifier {
         }
 
         double lexicalRisk = calculateLexicalRisk(features);
-        double phishingProb = (0.70 * mlProb) + (0.30 * lexicalRisk);
+        double phishingProb = (0.45 * mlProb) + (0.55 * lexicalRisk);
 
         if (features.ipAddress > 0) {
             phishingProb = Math.max(phishingProb, 0.88);

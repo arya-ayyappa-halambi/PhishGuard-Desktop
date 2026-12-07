@@ -1,17 +1,17 @@
 
 === Weka Evaluation Summary ===
 
-Correctly Classified Instances         992               99.2    %
-Incorrectly Classified Instances         8                0.8    %
-Kappa statistic                          0.984 
-Mean absolute error                      0.0161
-Root mean squared error                  0.0826
-Relative absolute error                  3.2233 %
-Root relative squared error             16.5283 %
-Total Number of Instances             1000     
+Correctly Classified Instances       95199               95.199  %
+Incorrectly Classified Instances      4801                4.801  %
+Kappa statistic                          0.904 
+Mean absolute error                      0.085 
+Root mean squared error                  0.188 
+Relative absolute error                 16.9949 %
+Root relative squared error             37.601  %
+Total Number of Instances           100000     
 
 === Confusion Matrix ===
 
-   a   b   <-- classified as
- 505   3 |   a = legitimate
-   5 487 |   b = phishing
+     a     b   <-- classified as
+ 48029  1992 |     a = legitimate
+  2809 47170 |     b = phishing

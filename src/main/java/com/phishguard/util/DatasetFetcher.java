@@ -22,17 +22,23 @@ public class DatasetFetcher {
     private static final String URLHAUS_URL = "https://urlhaus.abuse.ch/downloads/text/";
     private static final String OPENPHISH_URL = "https://openphish.com/feed.txt";
 
-    private static final String[] REALISTIC_BENIGN_PATHS = {
-            "",
-            "/about",
-            "/docs/getting-started",
-            "/search?q=cloud+security&hl=en",
-            "/blog/2026/enterprise-security-best-practices",
-            "/products/item-4092?ref=homepage&tab=specs",
-            "/support/articles/how-to-configure-tls",
-            "/@editorial/quarterly-engineering-update",
-            "/en-us/downloads/release-notes?v=4.2",
-            "/academics/computer-science/curriculum"
+    private static final String[] BENIGN_PATH_WORDS = {
+            "about", "docs", "guide", "search", "watch", "wiki", "blog", "news", "support",
+            "articles", "products", "dp", "blob", "main", "en-us", "academics", "admissions",
+            "computer-science", "downloads", "release-notes", "api", "v2", "reference", "questions",
+            "tutorials", "security", "pricing", "features", "overview", "edit", "document", "d"
+    };
+
+    private static final String[] BENIGN_FILE_EXTS = {
+            "", "", "", "", ".html", ".md", ".pdf", ".aspx", ".jsp"
+    };
+
+    private static final String[] BENIGN_QUERY_KEYS = {
+            "q", "v", "hl", "ref", "id", "page", "sort", "tab", "usp", "keywords", "sr", "view"
+    };
+
+    private static final String[] BENIGN_SUBDOMAINS = {
+            "", "", "", "www.", "www.", "docs.", "en.", "support.", "mail.", "portal.", "learn."
     };
 
     public static class DatasetStats {
@@ -92,16 +98,48 @@ public class DatasetFetcher {
             seedFallbackBenignDomains(benignDomains);
         }
 
-        // Expand benign domains with realistic paths/queries so model learns deep legitimate URLs are safe
+        // Expand benign domains with procedurally generated, realistic deep paths/queries
+        // so the model generalizes across arbitrary legitimate URL lengths, underscores, dashes, and query params.
         List<String> benignUrls = new ArrayList<>(targetPerClass);
         List<String> domainList = new ArrayList<>(benignDomains);
         Random rng = new Random(42);
         int idx = 0;
         while (benignUrls.size() < targetPerClass && !domainList.isEmpty()) {
             String dom = domainList.get(idx % domainList.size());
-            String path = REALISTIC_BENIGN_PATHS[rng.nextInt(REALISTIC_BENIGN_PATHS.length)];
-            String prefix = (idx % 3 == 0) ? "https://www." : "https://";
-            benignUrls.add(prefix + dom + path);
+            String sub = BENIGN_SUBDOMAINS[rng.nextInt(BENIGN_SUBDOMAINS.length)];
+            // Avoid double www.
+            if (dom.startsWith("www.") && !sub.isEmpty()) sub = "";
+
+            StringBuilder url = new StringBuilder("https://").append(sub).append(dom);
+
+            int depth = rng.nextInt(5); // 0 to 4 path segments
+            if (depth > 0) {
+                if (rng.nextInt(10) == 0) {
+                    url.append("/@author").append(rng.nextInt(100));
+                }
+                for (int d = 0; d < depth; d++) {
+                    String w = BENIGN_PATH_WORDS[rng.nextInt(BENIGN_PATH_WORDS.length)];
+                    if (rng.nextInt(5) == 0) {
+                        w = w + "_" + BENIGN_PATH_WORDS[rng.nextInt(BENIGN_PATH_WORDS.length)];
+                    } else if (rng.nextInt(4) == 0) {
+                        w = w + "-" + (10 + rng.nextInt(990));
+                    }
+                    url.append("/").append(w);
+                }
+                url.append(BENIGN_FILE_EXTS[rng.nextInt(BENIGN_FILE_EXTS.length)]);
+            }
+
+            int qCount = rng.nextInt(4); // 0 to 3 query params
+            if (qCount > 0) {
+                url.append("?");
+                for (int q = 0; q < qCount; q++) {
+                    if (q > 0) url.append("&");
+                    String key = BENIGN_QUERY_KEYS[rng.nextInt(BENIGN_QUERY_KEYS.length)];
+                    url.append(key).append("=").append("val").append(rng.nextInt(9999));
+                }
+            }
+
+            benignUrls.add(url.toString());
             idx++;
         }
 
