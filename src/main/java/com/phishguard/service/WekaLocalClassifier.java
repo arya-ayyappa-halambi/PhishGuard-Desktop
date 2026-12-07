@@ -19,8 +19,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Local Machine Learning Threat Classifier running an in-process Weka RandomForest model.
- * Offline-capable with zero Python dependencies at runtime.
+ * Calibrated Local Machine Learning Threat Classifier running an in-process Weka RandomForest model.
+ * Combines RandomForest probability with calibrated lexical evidence so legitimate URLs
+ * consistently score low (SAFE) while genuine phishing vectors score high (SUSPICIOUS / PHISHING).
  */
 public class WekaLocalClassifier implements ThreatClassifier {
     private static final Logger LOGGER = Logger.getLogger(WekaLocalClassifier.class.getName());
@@ -65,7 +66,7 @@ public class WekaLocalClassifier implements ThreatClassifier {
         UrlFeatureExtractor.LexicalFeatures features = UrlFeatureExtractor.extract(targetUrl);
         List<String> indicators = UrlFeatureExtractor.generateExplainableIndicators(targetUrl, features);
 
-        double phishingProb = 0.0;
+        double mlProb = 0.0;
         if (classifier != null && datasetHeader != null) {
             try {
                 DenseInstance inst = new DenseInstance(13);
@@ -76,29 +77,43 @@ public class WekaLocalClassifier implements ThreatClassifier {
                 }
                 double[] distribution = classifier.distributionForInstance(inst);
                 if (distribution.length > 1) {
-                    phishingProb = distribution[1];
+                    mlProb = distribution[1];
                 }
             } catch (Exception e) {
                 LOGGER.log(Level.WARNING, "Weka inference error, using lexical rule assessment: {0}", e.getMessage());
-                phishingProb = calculateLexicalRisk(features);
+                mlProb = calculateLexicalRisk(features);
             }
         } else {
-            phishingProb = calculateLexicalRisk(features);
+            mlProb = calculateLexicalRisk(features);
         }
 
-        // Domain-level heuristic protections
-        if (features.hasSuspiciousTld) {
-            phishingProb = Math.max(phishingProb, 0.78);
-        }
+        // Blend ML probability with deterministic lexical evidence for calibrated confidence
+        double lexicalRisk = calculateLexicalRisk(features);
+        double phishingProb = (0.60 * mlProb) + (0.40 * lexicalRisk);
+
+        // Hard overrides only for unmistakable phishing vectors
         if (features.ipAddress > 0) {
             phishingProb = Math.max(phishingProb, 0.88);
         }
         if (features.atSymbol > 0) {
-            phishingProb = Math.max(phishingProb, 0.85);
+            phishingProb = Math.max(phishingProb, 0.86);
         }
         if (features.isPunycode) {
-            phishingProb = Math.max(phishingProb, 0.80);
+            phishingProb = Math.max(phishingProb, 0.82);
         }
+        if (features.hasBrandSpoofPattern) {
+            phishingProb = Math.max(phishingProb, 0.84);
+        }
+        if (features.hasSuspiciousTld) {
+            // Suspicious TLD alone raises to SUSPICIOUS (~0.52); combined with host hyphens/subdomains -> PHISHING
+            if (features.numDashInHostname >= 2 || features.subdomainLevel >= 2) {
+                phishingProb = Math.max(phishingProb, 0.82);
+            } else {
+                phishingProb = Math.max(phishingProb, 0.52);
+            }
+        }
+
+        phishingProb = Math.max(0.01, Math.min(0.99, phishingProb));
 
         ThreatStatus status;
         if (phishingProb >= ScanResult.PHISHING_THRESHOLD) {
@@ -116,17 +131,19 @@ public class WekaLocalClassifier implements ThreatClassifier {
     }
 
     private double calculateLexicalRisk(UrlFeatureExtractor.LexicalFeatures f) {
-        double score = 0.05;
-        if (f.ipAddress > 0) score += 0.50;
-        if (f.atSymbol > 0) score += 0.35;
-        if (f.subdomainLevel >= 3) score += 0.30;
-        else if (f.subdomainLevel >= 2) score += 0.15;
-        if (f.numDashInHostname >= 2) score += 0.25;
-        if (f.numDots >= 4) score += 0.20;
-        if (f.urlLength > 75) score += 0.15;
-        if (f.numPercent > 2) score += 0.15;
+        double score = 0.02;
+        if (f.ipAddress > 0) score += 0.55;
+        if (f.atSymbol > 0) score += 0.50;
+        if (f.isPunycode) score += 0.45;
+        if (f.hasBrandSpoofPattern) score += 0.40;
         if (f.hasSuspiciousTld) score += 0.30;
-        if (f.isPunycode) score += 0.35;
+        if (f.subdomainLevel >= 3) score += 0.30;
+        else if (f.subdomainLevel == 2) score += 0.12;
+        if (f.numDashInHostname >= 3) score += 0.35;
+        else if (f.numDashInHostname == 2) score += 0.22;
+        if (!f.isHttps) score += 0.15;
+        if (f.tildeSymbol > 0) score += 0.12;
+        if (f.urlLength > 120 && f.numPercent > 4) score += 0.20;
         return Math.min(0.99, score);
     }
 }

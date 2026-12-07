@@ -20,9 +20,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Tab 1 — Enterprise Cyber Triage Console:
- * Features a cleanly partitioned layout with zero text overlaps, responsive controls,
- * clean vector icons (no emojis), and clear forensic cards.
+ * Tab 1 — Simple, clean Threat Scanner workspace.
  */
 public class ThreatScannerPanel extends JPanel {
 
@@ -35,15 +33,10 @@ public class ThreatScannerPanel extends JPanel {
     private JTextArea inputArea;
     private JComboBox<String> roleDropdown;
     private JComboBox<String> presetDropdown;
-    private JButton analyzeBtn;
-    private JButton pasteBtn;
-    private JButton pasteAndAnalyzeBtn;
 
-    // Explainable indicators list
     private DefaultListModel<String> indicatorsListModel;
-    private JList<String> indicatorsList;
+    private JLabel verdictSummaryLabel;
 
-    // 12 Lexical telemetry readout labels and cards
     private final JLabel[] telemetryValLabels = new JLabel[12];
     private final JPanel[] telemetryCards = new JPanel[12];
 
@@ -54,23 +47,16 @@ public class ThreatScannerPanel extends JPanel {
         this.onResultScanned = onResultScanned;
         this.onRoleChanged = onRoleChanged;
 
-        setLayout(new BorderLayout(0, 14));
-        setBorder(new EmptyBorder(16, 20, 16, 20));
+        setLayout(new BorderLayout(0, 12));
+        setBorder(new EmptyBorder(14, 18, 14, 18));
         setBackground(new Color(0xF4, 0xF6, 0xF9));
 
-        // 1. Top Configuration Ribbon - using 2-column GridBagLayout to guarantee zero text collision
-        JPanel ribbon = createTopRibbon();
-        add(ribbon, BorderLayout.NORTH);
+        add(createTopRibbon(), BorderLayout.NORTH);
 
-        // 2. Center Panel: Input Card + Forensic Analytics Grid
-        JPanel centerPanel = new JPanel(new BorderLayout(0, 14));
+        JPanel centerPanel = new JPanel(new BorderLayout(0, 12));
         centerPanel.setOpaque(false);
-
-        JPanel inputCard = createInputCard();
-        centerPanel.add(inputCard, BorderLayout.NORTH);
-
-        JPanel forensicSplit = createForensicSplit();
-        centerPanel.add(forensicSplit, BorderLayout.CENTER);
+        centerPanel.add(createInputCard(), BorderLayout.NORTH);
+        centerPanel.add(createForensicSplit(), BorderLayout.CENTER);
 
         add(centerPanel, BorderLayout.CENTER);
     }
@@ -83,12 +69,11 @@ public class ThreatScannerPanel extends JPanel {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.insets = new Insets(0, 4, 0, 4);
 
-        // Left section: Mode Selector
         JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         leftBox.setOpaque(false);
 
-        JLabel modeLabel = new JLabel("MODE:");
-        modeLabel.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        JLabel modeLabel = new JLabel("Mode:");
+        modeLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
         modeLabel.setForeground(new Color(0x37, 0x47, 0x4F));
         leftBox.add(modeLabel);
 
@@ -114,19 +99,18 @@ public class ThreatScannerPanel extends JPanel {
         gbc.anchor = GridBagConstraints.WEST;
         ribbon.add(leftBox, gbc);
 
-        // Center section: Sample Presets Dropdown
-        JPanel centerBox = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        JPanel centerBox = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
         centerBox.setOpaque(false);
 
-        JLabel presetLbl = new JLabel("PRESET:");
-        presetLbl.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        JLabel presetLbl = new JLabel("Samples:");
+        presetLbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
         presetLbl.setForeground(new Color(0x37, 0x47, 0x4F));
         centerBox.add(presetLbl);
 
         presetDropdown = new JComboBox<>(new String[]{
-                "-- Select Sample Link --",
+                "-- Select Sample --",
                 "PayPal Phish (.xyz)",
-                "IP Admin Phish (IPv4)",
+                "IP Address Phish (IPv4)",
                 "Bank of America Phish",
                 "Google Search (Safe)",
                 "GitHub Repo (Safe)",
@@ -144,19 +128,18 @@ public class ThreatScannerPanel extends JPanel {
         gbc.anchor = GridBagConstraints.CENTER;
         ribbon.add(centerBox, gbc);
 
-        // Right section: Workspace Identity Selector
-        JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         rightBox.setOpaque(false);
 
-        JLabel roleLbl = new JLabel("IDENTITY:");
-        roleLbl.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        JLabel roleLbl = new JLabel("Role:");
+        roleLbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
         roleLbl.setForeground(new Color(0x37, 0x47, 0x4F));
         rightBox.add(roleLbl);
 
-        roleDropdown = new JComboBox<>(new String[]{"USER (Operator)", "ADMIN (Administrator)"});
+        roleDropdown = new JComboBox<>(new String[]{"USER (Operator)", "ADMIN (Admin)"});
         roleDropdown.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         roleDropdown.setBackground(Color.WHITE);
-        roleDropdown.setPreferredSize(new Dimension(165, 26));
+        roleDropdown.setPreferredSize(new Dimension(150, 26));
         roleDropdown.addActionListener(e -> handleRoleSwitch());
         rightBox.add(roleDropdown);
 
@@ -169,28 +152,18 @@ public class ThreatScannerPanel extends JPanel {
     }
 
     private JPanel createInputCard() {
-        JPanel card = new JPanel(new BorderLayout(0, 10)) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(Color.WHITE);
-                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 12, 12));
-                g2.setColor(new Color(0xDC, 0xE1, 0xE7));
-                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
-                g2.dispose();
-            }
-        };
-        card.setOpaque(false);
-        card.setBorder(new EmptyBorder(14, 16, 14, 16));
+        JPanel card = createRoundedCard();
+        card.setLayout(new BorderLayout(0, 8));
+        card.setBorder(new EmptyBorder(12, 16, 12, 16));
 
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setOpaque(false);
-        JLabel titleLabel = new JLabel("TARGET PAYLOAD INSPECTION WINDOW");
+
+        JLabel titleLabel = new JLabel("Enter URL or Message to Scan");
         titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
         titleLabel.setForeground(new Color(0x26, 0x32, 0x38));
 
-        JLabel shortcutHint = new JLabel("Shortcuts: Cmd+V / Ctrl+V supported  |  Alt+V for 1-Click Check");
+        JLabel shortcutHint = new JLabel("Cmd+V / Ctrl+V supported");
         shortcutHint.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         shortcutHint.setForeground(new Color(0x78, 0x90, 0x9C));
 
@@ -198,7 +171,7 @@ public class ThreatScannerPanel extends JPanel {
         headerPanel.add(shortcutHint, BorderLayout.EAST);
         card.add(headerPanel, BorderLayout.NORTH);
 
-        inputArea = new JTextArea(3, 50);
+        inputArea = new JTextArea(2, 50);
         inputArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
         inputArea.setLineWrap(true);
         inputArea.setWrapStyleWord(true);
@@ -207,25 +180,21 @@ public class ThreatScannerPanel extends JPanel {
                 BorderFactory.createLineBorder(new Color(0xCF, 0xD8, 0xDC), 1),
                 new EmptyBorder(8, 10, 8, 10)
         ));
-        inputArea.setText("https://paypal-login-security.account-update.xyz/verify-account");
+        inputArea.setText("https://www.google.com/search?q=cybersecurity");
 
         configureClipboardKeyBindings(inputArea);
         attachContextMenu(inputArea);
 
         card.add(new JScrollPane(inputArea), BorderLayout.CENTER);
 
-        JPanel actionRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 4));
+        JPanel actionRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
         actionRow.setOpaque(false);
 
         JButton clearBtn = createStyledButton("Clear", new Color(0x78, 0x90, 0x9C), Color.WHITE, null);
         clearBtn.addActionListener(e -> inputArea.setText(""));
         actionRow.add(clearBtn);
 
-        pasteBtn = createStyledButton("Paste Clipboard", new Color(0x45, 0x5A, 0x64), Color.WHITE, new VectorIcon(VectorIcon.Type.CLIPBOARD, 13, Color.WHITE));
-        pasteBtn.addActionListener(e -> pasteFromClipboard());
-        actionRow.add(pasteBtn);
-
-        pasteAndAnalyzeBtn = createStyledButton("1-Click Paste & Check", new Color(0x00, 0x89, 0x7B), Color.WHITE, new VectorIcon(VectorIcon.Type.LIGHTNING, 13, Color.WHITE));
+        JButton pasteAndAnalyzeBtn = createStyledButton("Paste & Check", new Color(0x00, 0x89, 0x7B), Color.WHITE, new VectorIcon(VectorIcon.Type.LIGHTNING, 13, Color.WHITE));
         pasteAndAnalyzeBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
         pasteAndAnalyzeBtn.addActionListener(e -> {
             pasteFromClipboard();
@@ -233,9 +202,8 @@ public class ThreatScannerPanel extends JPanel {
         });
         actionRow.add(pasteAndAnalyzeBtn);
 
-        analyzeBtn = createStyledButton("Analyze Threat", new Color(0x0D, 0x47, 0xA1), Color.WHITE, new VectorIcon(VectorIcon.Type.SHIELD, 14, Color.WHITE));
-        analyzeBtn.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        analyzeBtn.setPreferredSize(new Dimension(150, 34));
+        JButton analyzeBtn = createStyledButton("Analyze Threat", new Color(0x0D, 0x47, 0xA1), Color.WHITE, new VectorIcon(VectorIcon.Type.SHIELD, 13, Color.WHITE));
+        analyzeBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
         analyzeBtn.addActionListener(e -> executeAnalysis());
         actionRow.add(analyzeBtn);
 
@@ -244,33 +212,31 @@ public class ThreatScannerPanel extends JPanel {
     }
 
     private JPanel createForensicSplit() {
-        JPanel split = new JPanel(new GridLayout(1, 2, 14, 0));
+        JPanel split = new JPanel(new GridLayout(1, 2, 12, 0));
         split.setOpaque(false);
 
-        // Left Box: Explainable Risk Indicators Card
-        JPanel indicatorsCard = new JPanel(new BorderLayout(0, 10)) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(Color.WHITE);
-                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 12, 12));
-                g2.setColor(new Color(0xDC, 0xE1, 0xE7));
-                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
-                g2.dispose();
-            }
-        };
-        indicatorsCard.setOpaque(false);
-        indicatorsCard.setBorder(new EmptyBorder(14, 16, 14, 16));
+        // Left: Threat Verdict & Reasons
+        JPanel indicatorsCard = createRoundedCard();
+        indicatorsCard.setLayout(new BorderLayout(0, 8));
+        indicatorsCard.setBorder(new EmptyBorder(12, 16, 12, 16));
 
-        JLabel indHeader = new JLabel("TOP THREAT & RISK INDICATORS");
+        JPanel topInd = new JPanel(new BorderLayout(0, 4));
+        topInd.setOpaque(false);
+        JLabel indHeader = new JLabel("Threat Assessment & Reasons");
         indHeader.setFont(new Font("Segoe UI", Font.BOLD, 12));
         indHeader.setForeground(new Color(0x26, 0x32, 0x38));
-        indicatorsCard.add(indHeader, BorderLayout.NORTH);
+
+        verdictSummaryLabel = new JLabel("Ready to analyze");
+        verdictSummaryLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        verdictSummaryLabel.setForeground(new Color(0x45, 0x5A, 0x64));
+
+        topInd.add(indHeader, BorderLayout.NORTH);
+        topInd.add(verdictSummaryLabel, BorderLayout.SOUTH);
+        indicatorsCard.add(topInd, BorderLayout.NORTH);
 
         indicatorsListModel = new DefaultListModel<>();
-        indicatorsListModel.addElement("System ready. Click '1-Click Paste & Check' or select a sample link.");
-        indicatorsList = new JList<>(indicatorsListModel);
+        indicatorsListModel.addElement("• Click 'Paste & Check' or 'Analyze Threat' to inspect a link.");
+        JList<String> indicatorsList = new JList<>(indicatorsListModel);
         indicatorsList.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         indicatorsList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         indicatorsList.setBackground(new Color(0xFA, 0xFB, 0xFD));
@@ -279,30 +245,17 @@ public class ThreatScannerPanel extends JPanel {
         indicatorsCard.add(new JScrollPane(indicatorsList), BorderLayout.CENTER);
         split.add(indicatorsCard);
 
-        // Right Box: 12-Feature Lexical Telemetry Tiles
-        JPanel telemetryCard = createTelemetryCard();
-        split.add(telemetryCard);
-
+        // Right: 12-Feature Lexical Telemetry
+        split.add(createTelemetryCard());
         return split;
     }
 
     private JPanel createTelemetryCard() {
-        JPanel card = new JPanel(new BorderLayout(0, 10)) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(Color.WHITE);
-                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 12, 12));
-                g2.setColor(new Color(0xDC, 0xE1, 0xE7));
-                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
-                g2.dispose();
-            }
-        };
-        card.setOpaque(false);
-        card.setBorder(new EmptyBorder(14, 16, 14, 16));
+        JPanel card = createRoundedCard();
+        card.setLayout(new BorderLayout(0, 8));
+        card.setBorder(new EmptyBorder(12, 16, 12, 16));
 
-        JLabel tileHeader = new JLabel("12-FEATURE LEXICAL TELEMETRY TILES");
+        JLabel tileHeader = new JLabel("URL Lexical Metrics (12 Features)");
         tileHeader.setFont(new Font("Segoe UI", Font.BOLD, 12));
         tileHeader.setForeground(new Color(0x26, 0x32, 0x38));
         card.add(tileHeader, BorderLayout.NORTH);
@@ -311,9 +264,9 @@ public class ThreatScannerPanel extends JPanel {
         grid.setOpaque(false);
 
         String[] titles = {
-                "NumDots", "SubdomainDepth", "PathDepth", "UrlLength",
-                "NumHyphens", "HostHyphens", "AtSymbol", "TildeSymbol",
-                "Underscores", "HexPercents", "QueryParams", "Direct IPv4"
+                "Dots", "Subdomains", "Path Depth", "URL Length",
+                "Hyphens", "Host Hyphens", "@ in Auth", "Tilde (~)",
+                "Underscores", "Hex (%)", "Query Params", "Direct IPv4"
         };
 
         for (int i = 0; i < 12; i++) {
@@ -353,6 +306,23 @@ public class ThreatScannerPanel extends JPanel {
         return card;
     }
 
+    private JPanel createRoundedCard() {
+        JPanel card = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Color.WHITE);
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 12, 12));
+                g2.setColor(new Color(0xDC, 0xE1, 0xE7));
+                g2.draw(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
+                g2.dispose();
+            }
+        };
+        card.setOpaque(false);
+        return card;
+    }
+
     private JButton createStyledButton(String text, Color bg, Color fg, Icon icon) {
         JButton btn = new JButton(text) {
             @Override
@@ -382,12 +352,10 @@ public class ThreatScannerPanel extends JPanel {
 
     private void configureClipboardKeyBindings(JTextArea area) {
         InputMap inputMap = area.getInputMap(JComponent.WHEN_FOCUSED);
-
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_V, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), DefaultEditorKit.pasteAction);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_C, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), DefaultEditorKit.copyAction);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_X, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), DefaultEditorKit.cutAction);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_A, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), DefaultEditorKit.selectAllAction);
-
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_V, ActionEvent.CTRL_MASK), DefaultEditorKit.pasteAction);
         inputMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_C, ActionEvent.CTRL_MASK), DefaultEditorKit.copyAction);
     }
@@ -497,7 +465,7 @@ public class ThreatScannerPanel extends JPanel {
     public void executeAnalysis() {
         String raw = inputArea.getText();
         if (raw == null || raw.trim().isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Please enter a URL or message to analyze, or click '1-Click Paste & Check'.", "Input Validation", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Please enter a URL or message to analyze, or click 'Paste & Check'.", "Input Validation", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -535,6 +503,11 @@ public class ThreatScannerPanel extends JPanel {
                 telemetryValLabels[i].setForeground(new Color(0x26, 0x32, 0x38));
             }
         }
+
+        ThreatStatus status = result.getStatusMark();
+        verdictSummaryLabel.setText(String.format("%s — Risk Confidence: %.1f%% (%s)",
+                status.getLabel(), result.getRiskScore() * 100.0, result.getDetectionEngine()));
+        verdictSummaryLabel.setForeground(Color.decode(status.getHexColor()));
 
         indicatorsListModel.clear();
         List<String> indicators = result.getTopRiskIndicators();
