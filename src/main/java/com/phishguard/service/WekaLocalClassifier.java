@@ -19,9 +19,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Calibrated Local Machine Learning Threat Classifier running an in-process Weka RandomForest model.
- * Combines RandomForest probability with calibrated lexical evidence so legitimate URLs
- * consistently score low (SAFE) while genuine phishing vectors score high (SUSPICIOUS / PHISHING).
+ * Calibrated Local Machine Learning Threat Classifier running an in-process 22-feature Weka RandomForest model.
  */
 public class WekaLocalClassifier implements ThreatClassifier {
     private static final Logger LOGGER = Logger.getLogger(WekaLocalClassifier.class.getName());
@@ -48,9 +46,9 @@ public class WekaLocalClassifier implements ThreatClassifier {
             if (file.exists()) {
                 this.classifier = (RandomForest) SerializationHelper.read(modelPath);
                 ArrayList<Attribute> attributes = ModelTrainer.createFeatureSchema();
-                this.datasetHeader = new Instances("PhishingInference", attributes, 1);
+                this.datasetHeader = new Instances("PhishingInference22", attributes, 1);
                 this.datasetHeader.setClassIndex(this.datasetHeader.numAttributes() - 1);
-                LOGGER.info("Weka RandomForest ML engine initialized successfully.");
+                LOGGER.info("Weka RandomForest ML engine (22 features) initialized successfully.");
             }
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Failed to load Weka model; fallback heuristic will be used: {0}", e.getMessage());
@@ -69,10 +67,10 @@ public class WekaLocalClassifier implements ThreatClassifier {
         double mlProb = 0.0;
         if (classifier != null && datasetHeader != null) {
             try {
-                DenseInstance inst = new DenseInstance(13);
+                double[] values = features.toModelArray();
+                DenseInstance inst = new DenseInstance(values.length + 1);
                 inst.setDataset(datasetHeader);
-                double[] values = features.toArray();
-                for (int i = 0; i < 12; i++) {
+                for (int i = 0; i < values.length; i++) {
                     inst.setValue(i, values[i]);
                 }
                 double[] distribution = classifier.distributionForInstance(inst);
@@ -87,11 +85,9 @@ public class WekaLocalClassifier implements ThreatClassifier {
             mlProb = calculateLexicalRisk(features);
         }
 
-        // Blend ML probability with deterministic lexical evidence for calibrated confidence
         double lexicalRisk = calculateLexicalRisk(features);
-        double phishingProb = (0.60 * mlProb) + (0.40 * lexicalRisk);
+        double phishingProb = (0.70 * mlProb) + (0.30 * lexicalRisk);
 
-        // Hard overrides only for unmistakable phishing vectors
         if (features.ipAddress > 0) {
             phishingProb = Math.max(phishingProb, 0.88);
         }
@@ -105,7 +101,6 @@ public class WekaLocalClassifier implements ThreatClassifier {
             phishingProb = Math.max(phishingProb, 0.84);
         }
         if (features.hasSuspiciousTld) {
-            // Suspicious TLD alone raises to SUSPICIOUS (~0.52); combined with host hyphens/subdomains -> PHISHING
             if (features.numDashInHostname >= 2 || features.subdomainLevel >= 2) {
                 phishingProb = Math.max(phishingProb, 0.82);
             } else {

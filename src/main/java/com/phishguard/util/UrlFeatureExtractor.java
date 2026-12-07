@@ -5,21 +5,32 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Extracts 12 cybersecurity lexical features from candidate URLs:
- * 1. NumDots
- * 2. SubdomainLevel
- * 3. PathLevel
- * 4. UrlLength
- * 5. NumDash
- * 6. NumDashInHostname
- * 7. AtSymbol (in authority/userinfo, not path like @username)
- * 8. TildeSymbol
- * 9. NumUnderscore
+ * Extracts 22 pure-Java cybersecurity lexical & structural features from candidate URLs:
+ * Core 12 (displayed in UI telemetry tiles):
+ *  1. NumDots
+ *  2. SubdomainLevel
+ *  3. PathLevel
+ *  4. UrlLength
+ *  5. NumDash
+ *  6. NumDashInHostname
+ *  7. AtSymbol (authority/userinfo only)
+ *  8. TildeSymbol
+ *  9. NumUnderscore
  * 10. NumPercent
  * 11. NumQueryComponents
  * 12. IpAddress (Binary 1/0)
  *
- * Also computes calibrated domain-level signals for explainable threat indicators.
+ * Extended 10 (used by the 22-feature ML model):
+ * 13. HostnameLength
+ * 14. HostnameEntropy (Shannon entropy)
+ * 15. DigitRatioInHost
+ * 16. IsHttps (1/0)
+ * 17. SuspiciousTld (1/0)
+ * 18. IsPunycode (1/0)
+ * 19. BrandSpoofInHost (1/0)
+ * 20. SensitivePathTokens (count)
+ * 21. DoubleSlashInPath (1/0)
+ * 22. PathToUrlRatio
  */
 public class UrlFeatureExtractor {
 
@@ -28,7 +39,7 @@ public class UrlFeatureExtractor {
     );
 
     private static final Set<String> HIGH_RISK_TLDS = new HashSet<>(Arrays.asList(
-            ".xyz", ".top", ".tk", ".ml", ".ga", ".cf", ".gq", ".icu", ".buzz", ".monster", ".cc"
+            ".xyz", ".top", ".tk", ".ml", ".ga", ".cf", ".gq", ".icu", ".buzz", ".monster", ".cc", ".work", ".click", ".link"
     ));
 
     private static final Set<String> SENSITIVE_BRAND_KEYWORDS = new HashSet<>(Arrays.asList(
@@ -37,7 +48,12 @@ public class UrlFeatureExtractor {
             "verify-account", "account-update", "secure-login", "signin-verify", "wallet-recover"
     ));
 
+    private static final String[] SENSITIVE_PATH_WORDS = {
+            "login", "signin", "verify", "update", "secure", "account", "confirm", "wallet", "auth", "banking", "password"
+    };
+
     public static class LexicalFeatures {
+        // Core 12
         public double numDots;
         public double subdomainLevel;
         public double pathLevel;
@@ -51,36 +67,55 @@ public class UrlFeatureExtractor {
         public double numQueryComponents;
         public double ipAddress;
 
-        // Contextual security signals
+        // Extended 10
+        public double hostnameLength;
+        public double hostnameEntropy;
+        public double digitRatioInHost;
+        public double isHttpsVal;
+        public double suspiciousTldVal;
+        public double isPunycodeVal;
+        public double brandSpoofVal;
+        public double sensitivePathTokens;
+        public double doubleSlashInPath;
+        public double pathToUrlRatio;
+
+        // Boolean helpers
         public boolean isHttps;
         public boolean hasSuspiciousTld;
         public boolean isPunycode;
         public boolean hasBrandSpoofPattern;
         public String hostName = "";
 
+        /**
+         * Returns the 12 core features for the UI telemetry grid.
+         */
         public double[] toArray() {
             return new double[]{
-                    numDots,
-                    subdomainLevel,
-                    pathLevel,
-                    urlLength,
-                    numDash,
-                    numDashInHostname,
-                    atSymbol,
-                    tildeSymbol,
-                    numUnderscore,
-                    numPercent,
-                    numQueryComponents,
-                    ipAddress
+                    numDots, subdomainLevel, pathLevel, urlLength,
+                    numDash, numDashInHostname, atSymbol, tildeSymbol,
+                    numUnderscore, numPercent, numQueryComponents, ipAddress
+            };
+        }
+
+        /**
+         * Returns all 22 features for Weka ML inference and training.
+         */
+        public double[] toModelArray() {
+            return new double[]{
+                    numDots, subdomainLevel, pathLevel, urlLength,
+                    numDash, numDashInHostname, atSymbol, tildeSymbol,
+                    numUnderscore, numPercent, numQueryComponents, ipAddress,
+                    hostnameLength, hostnameEntropy, digitRatioInHost, isHttpsVal,
+                    suspiciousTldVal, isPunycodeVal, brandSpoofVal, sensitivePathTokens,
+                    doubleSlashInPath, pathToUrlRatio
             };
         }
 
         @Override
         public String toString() {
             return String.format(
-                    "Dots:%.0f | Subdomains:%.0f | PathDepth:%.0f | Len:%.0f | Dash:%.0f | HostDash:%.0f | @:%.0f | ~:%.0f | _:%.0f | %%:%.0f | QueryVars:%.0f | IPv4:%.0f",
-                    numDots, subdomainLevel, pathLevel, urlLength, numDash, numDashInHostname,
-                    atSymbol, tildeSymbol, numUnderscore, numPercent, numQueryComponents, ipAddress
+                    "Dots:%.0f | Subdomains:%.0f | PathDepth:%.0f | Len:%.0f | HostLen:%.0f | Entropy:%.2f | IPv4:%.0f",
+                    numDots, subdomainLevel, pathLevel, urlLength, hostnameLength, hostnameEntropy, ipAddress
             );
         }
     }
@@ -94,7 +129,9 @@ public class UrlFeatureExtractor {
         String url = rawUrl.trim();
         f.urlLength = url.length();
         f.isHttps = url.toLowerCase().startsWith("https://");
+        f.isHttpsVal = f.isHttps ? 1.0 : 0.0;
         f.isPunycode = url.toLowerCase().contains("xn--");
+        f.isPunycodeVal = f.isPunycode ? 1.0 : 0.0;
         f.numDots = countOccurrences(url, '.');
         f.numDash = countOccurrences(url, '-');
         f.tildeSymbol = url.contains("~") ? 1.0 : 0.0;
@@ -109,28 +146,29 @@ public class UrlFeatureExtractor {
                 host = uri.getHost();
             }
 
-            // Only flag '@' as a credential trap if it appears in the authority (user@host),
-            // NOT in the path (e.g., https://youtube.com/@channel or https://medium.com/@author)
             String rawAuthority = uri.getRawAuthority();
             f.atSymbol = (rawAuthority != null && rawAuthority.contains("@")) ? 1.0 : 0.0;
 
             if (host != null) {
                 f.hostName = host.toLowerCase();
+                f.hostnameLength = f.hostName.length();
+                f.hostnameEntropy = calculateShannonEntropy(f.hostName);
+                f.digitRatioInHost = calculateDigitRatio(f.hostName);
                 f.numDashInHostname = countOccurrences(host, '-');
 
                 for (String tld : HIGH_RISK_TLDS) {
                     if (f.hostName.endsWith(tld)) {
                         f.hasSuspiciousTld = true;
+                        f.suspiciousTldVal = 1.0;
                         break;
                     }
                 }
 
-                // Detect brand spoofing when a sensitive brand keyword appears in a hyphenated or multi-subdomain host
-                // (e.g., paypal-login-security.xyz) rather than the canonical domain (paypal.com)
                 if (f.numDashInHostname >= 1 || countOccurrences(f.hostName, '.') >= 3) {
                     for (String kw : SENSITIVE_BRAND_KEYWORDS) {
                         if (f.hostName.contains(kw)) {
                             f.hasBrandSpoofPattern = true;
+                            f.brandSpoofVal = 1.0;
                             break;
                         }
                     }
@@ -156,43 +194,50 @@ public class UrlFeatureExtractor {
                         f.subdomainLevel = 0.0;
                     }
                 }
-            } else {
-                f.numDashInHostname = 0.0;
-                f.ipAddress = 0.0;
-                f.subdomainLevel = 0.0;
             }
 
             String path = uri.getPath();
             if (path != null && !path.isEmpty()) {
+                String lowerPath = path.toLowerCase();
+                f.doubleSlashInPath = path.contains("//") ? 1.0 : 0.0;
+                f.pathToUrlRatio = f.urlLength > 0 ? (double) path.length() / f.urlLength : 0.0;
+
+                int tokenCount = 0;
+                for (String w : SENSITIVE_PATH_WORDS) {
+                    if (lowerPath.contains(w)) tokenCount++;
+                }
+                f.sensitivePathTokens = tokenCount;
+
                 String[] segments = path.split("/");
                 int count = 0;
                 for (String s : segments) {
                     if (!s.trim().isEmpty()) count++;
                 }
                 f.pathLevel = count;
-            } else {
-                f.pathLevel = 0.0;
             }
 
             String query = uri.getQuery();
             if (query != null && !query.isEmpty()) {
-                String[] params = query.split("&");
-                f.numQueryComponents = params.length;
-            } else {
-                f.numQueryComponents = 0.0;
+                f.numQueryComponents = query.split("&").length;
             }
 
         } catch (Exception e) {
-            // Fallback for malformed URLs
             String authorityPart = url.replaceFirst("^https?://", "");
             int slashIdx = authorityPart.indexOf('/');
+            String pathPart = slashIdx > 0 ? authorityPart.substring(slashIdx) : "";
             if (slashIdx > 0) authorityPart = authorityPart.substring(0, slashIdx);
+
+            f.hostName = authorityPart.toLowerCase();
+            f.hostnameLength = f.hostName.length();
+            f.hostnameEntropy = calculateShannonEntropy(f.hostName);
+            f.digitRatioInHost = calculateDigitRatio(f.hostName);
             f.atSymbol = authorityPart.contains("@") ? 1.0 : 0.0;
             f.pathLevel = Math.max(0, countOccurrences(url, '/') - 2);
             f.numQueryComponents = countOccurrences(url, '&') + (url.contains("?") ? 1 : 0);
             f.subdomainLevel = Math.max(0, countOccurrences(authorityPart, '.') - 1);
             f.numDashInHostname = countOccurrences(authorityPart, '-');
             f.ipAddress = IP_PATTERN.matcher(authorityPart).find() ? 1.0 : 0.0;
+            f.pathToUrlRatio = f.urlLength > 0 ? (double) pathPart.length() / f.urlLength : 0.0;
         }
 
         return f;
@@ -222,6 +267,9 @@ public class UrlFeatureExtractor {
         if (f.numDashInHostname >= 2) {
             indicators.add(String.format("Multiple hyphens in hostname (%.0f hyphens)", f.numDashInHostname));
         }
+        if (f.hostnameEntropy > 3.8) {
+            indicators.add(String.format("High hostname entropy (%.2f) suggesting generated domain", f.hostnameEntropy));
+        }
         if (!f.isHttps) {
             indicators.add("Unencrypted HTTP transport (missing TLS/HTTPS)");
         }
@@ -235,6 +283,30 @@ public class UrlFeatureExtractor {
         }
 
         return indicators;
+    }
+
+    private static double calculateShannonEntropy(String str) {
+        if (str == null || str.isEmpty()) return 0.0;
+        Map<Character, Integer> freq = new HashMap<>();
+        for (char c : str.toCharArray()) {
+            freq.put(c, freq.getOrDefault(c, 0) + 1);
+        }
+        double entropy = 0.0;
+        int len = str.length();
+        for (int count : freq.values()) {
+            double p = (double) count / len;
+            entropy -= p * (Math.log(p) / Math.log(2));
+        }
+        return entropy;
+    }
+
+    private static double calculateDigitRatio(String str) {
+        if (str == null || str.isEmpty()) return 0.0;
+        int digits = 0;
+        for (char c : str.toCharArray()) {
+            if (Character.isDigit(c)) digits++;
+        }
+        return (double) digits / str.length();
     }
 
     private static int countOccurrences(String str, char ch) {

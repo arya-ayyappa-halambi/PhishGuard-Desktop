@@ -11,9 +11,11 @@ target/
 *.tar.gz
 *.rar
 
-# Model and dynamic runtime data generated on first run
+# Model and large raw downloaded datasets
 models/*.model
+models/*.bak
 data/*.csv
+data/raw/
 !sample_data/*.txt
 
 # Operating System & IDE artifacts
@@ -31,5 +33,5 @@ Thumbs.db
 .project
 .classpath
 
-# Logs
+# Logs (keep training_report.md for documentation)
 *.log
