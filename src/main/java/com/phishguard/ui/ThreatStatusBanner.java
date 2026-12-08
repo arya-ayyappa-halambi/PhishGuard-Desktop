@@ -21,15 +21,21 @@ public class ThreatStatusBanner extends JPanel {
     private final JLabel urlPreviewLabel;
     private final JButton toggleAutoScanBtn;
     private final JButton toggleBadgeVisibilityBtn;
+    private final JButton toggleProxyBtn;
 
     private boolean isMonitoring = true;
     private boolean isBadgeVisible = true;
+    private boolean isProxyActive = false;
     private final Consumer<Boolean> onToggleMonitoring;
     private final Consumer<Boolean> onToggleBadgeVisibility;
+    private final Consumer<Boolean> onToggleProxy;
 
-    public ThreatStatusBanner(Consumer<Boolean> onToggleMonitoring, Consumer<Boolean> onToggleBadgeVisibility) {
+    public ThreatStatusBanner(Consumer<Boolean> onToggleMonitoring,
+                              Consumer<Boolean> onToggleBadgeVisibility,
+                              Consumer<Boolean> onToggleProxy) {
         this.onToggleMonitoring = onToggleMonitoring;
         this.onToggleBadgeVisibility = onToggleBadgeVisibility;
+        this.onToggleProxy = onToggleProxy;
 
         setLayout(new BorderLayout(14, 0));
         setOpaque(true);
@@ -84,6 +90,17 @@ public class ThreatStatusBanner extends JPanel {
             }
         });
 
+        toggleProxyBtn = createHeaderButton("Web Proxy: OFF", new Color(0x2A, 0x2F, 0x3A), new Color(0xD0, 0xD7, 0xDE), null);
+        toggleProxyBtn.setToolTipText("Start/Stop local Java Browser Protection Proxy on 127.0.0.1:8888");
+        toggleProxyBtn.addActionListener(e -> {
+            isProxyActive = !isProxyActive;
+            setProxyState(isProxyActive);
+            if (onToggleProxy != null) {
+                onToggleProxy.accept(isProxyActive);
+            }
+        });
+
+        rightPanel.add(toggleProxyBtn);
         rightPanel.add(toggleAutoScanBtn);
         rightPanel.add(toggleBadgeVisibilityBtn);
 
@@ -141,6 +158,20 @@ public class ThreatStatusBanner extends JPanel {
         badge.setFont(new Font("Segoe UI", Font.BOLD, 11));
         badge.setBorder(new EmptyBorder(5, 10, 5, 10));
         return badge;
+    }
+
+    public void setProxyState(boolean active) {
+        this.isProxyActive = active;
+        if (active) {
+            toggleProxyBtn.setText("Web Proxy: ON (8888)");
+            toggleProxyBtn.setBackground(new Color(0x0D, 0x47, 0xA1));
+            toggleProxyBtn.setForeground(Color.WHITE);
+        } else {
+            toggleProxyBtn.setText("Web Proxy: OFF");
+            toggleProxyBtn.setBackground(new Color(0x2A, 0x2F, 0x3A));
+            toggleProxyBtn.setForeground(new Color(0xD0, 0xD7, 0xDE));
+        }
+        repaint();
     }
 
     public void setMonitoringState(boolean monitoring) {

@@ -6,6 +6,7 @@ import com.phishguard.model.ScanResult;
 import com.phishguard.model.StandardUser;
 import com.phishguard.model.User;
 import com.phishguard.service.BatchScanService;
+import com.phishguard.service.BrowserProtectionProxy;
 import com.phishguard.service.ClipboardWatcherThread;
 import com.phishguard.service.HybridThreatEngine;
 
@@ -25,6 +26,7 @@ public class MainFrame extends JFrame {
     private final ScanHistoryDAO scanHistoryDAO;
     private final BatchScanService batchScanService;
     private final ClipboardWatcherThread clipboardWatcher;
+    private final BrowserProtectionProxy browserProxy;
 
     private User currentUser;
 
@@ -33,6 +35,7 @@ public class MainFrame extends JFrame {
     private final ThreatScannerPanel scannerPanel;
     private final AuditLogPanel auditPanel;
     private final BlacklistManagementPanel blacklistPanel;
+    private final SafeBrowserPanel safeBrowserPanel;
 
     public MainFrame() {
         super("PhishGuard Desktop — Phishing URL & Scam Message Triage System");
@@ -51,9 +54,9 @@ public class MainFrame extends JFrame {
 
         setLayout(new BorderLayout());
 
-        // 1. Desktop Badge & Banner with bi-directional Start/Stop sync
+        // 1. Desktop Badge & Banner with bi-directional Start/Stop & Proxy sync
         floatingBadge = new FloatingStatusBadge(this::handleToggleMonitoring);
-        statusBanner = new ThreatStatusBanner(this::handleToggleMonitoring, this::handleToggleBadgeVisibility);
+        statusBanner = new ThreatStatusBanner(this::handleToggleMonitoring, this::handleToggleBadgeVisibility, this::handleToggleProxy);
         add(statusBanner, BorderLayout.NORTH);
 
         // 2. Tabbed Workspace
@@ -78,13 +81,22 @@ public class MainFrame extends JFrame {
         );
         tabbedPane.addTab("Blacklist & Batch Scanner", blacklistPanel);
 
+        // Tab 4: Safe Browser & Link Guard (100% Java)
+        safeBrowserPanel = new SafeBrowserPanel(engine, this::handleNewScanResult);
+        tabbedPane.addTab("Safe Browser & Link Guard", safeBrowserPanel);
+
         add(tabbedPane, BorderLayout.CENTER);
 
-        // 3. Initialize Background Clipboard Monitor
+        // 3. Initialize Background Clipboard Monitor & Pure-Java Browser Proxy
         clipboardWatcher = new ClipboardWatcherThread(engine, this::handleNewScanResult);
         clipboardWatcher.startMonitoring();
 
-        Runtime.getRuntime().addShutdownHook(new Thread(clipboardWatcher::stopMonitoring));
+        browserProxy = new BrowserProtectionProxy(engine, this::handleNewScanResult);
+
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            clipboardWatcher.stopMonitoring();
+            browserProxy.stopProxy();
+        }));
     }
 
     /**
@@ -171,6 +183,30 @@ public class MainFrame extends JFrame {
 
     private void handleToggleBadgeVisibility(boolean visible) {
         floatingBadge.setVisible(visible);
+    }
+
+    private void handleToggleProxy(boolean start) {
+        if (start) {
+            boolean ok = browserProxy.startProxy();
+            statusBanner.setProxyState(ok);
+            if (ok) {
+                JOptionPane.showMessageDialog(this,
+                        "Pure-Java Browser Protection Proxy is now ACTIVE on 127.0.0.1:8888.\n\n" +
+                                "To protect Safari, Chrome, Edge, or Firefox:\n" +
+                                "Set HTTP/HTTPS Proxy to 127.0.0.1 Port 8888 in your browser or macOS Network Settings.\n" +
+                                "PhishGuard will intercept dangerous links and ask before opening them.",
+                        "Web Proxy Active (127.0.0.1:8888)",
+                        JOptionPane.INFORMATION_MESSAGE);
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "Could not bind port 8888 (already in use).",
+                        "Proxy Notice",
+                        JOptionPane.WARNING_MESSAGE);
+            }
+        } else {
+            browserProxy.stopProxy();
+            statusBanner.setProxyState(false);
+        }
     }
 
     private void handleNewScanResult(ScanResult result) {
