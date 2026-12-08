@@ -20,7 +20,12 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Tab 1 — Simple, clean Threat Scanner workspace.
+ * Tab 1 — McAfee Browser Protection inspired Threat Scanner Workspace.
+ * Pure Java Swing + Java 2D custom rendering with:
+ * - Site Safety & Threat Risk Gauge Card (shows exact confidence meaning: for what & how much)
+ * - 3-Layer Protection Check Pills (Blacklist, Cloud Intel, Local ML)
+ * - Clean 1-Click Paste & Check workflow
+ * - Reasons & 12-Feature Lexical Metrics
  */
 public class ThreatScannerPanel extends JPanel {
 
@@ -34,9 +39,16 @@ public class ThreatScannerPanel extends JPanel {
     private JComboBox<String> roleDropdown;
     private JComboBox<String> presetDropdown;
 
-    private DefaultListModel<String> indicatorsListModel;
-    private JLabel verdictSummaryLabel;
+    // McAfee-style Site Safety Card components
+    private JLabel safetyShieldIcon;
+    private JLabel safetyHeadlineLabel;
+    private JLabel safetyConfidenceLabel;
+    private ThreatGaugeBar riskGaugeBar;
+    private JLabel layerBlacklistPill;
+    private JLabel layerCloudPill;
+    private JLabel layerMlPill;
 
+    private DefaultListModel<String> indicatorsListModel;
     private final JLabel[] telemetryValLabels = new JLabel[12];
     private final JPanel[] telemetryCards = new JPanel[12];
 
@@ -49,16 +61,22 @@ public class ThreatScannerPanel extends JPanel {
 
         setLayout(new BorderLayout(0, 12));
         setBorder(new EmptyBorder(14, 18, 14, 18));
-        setBackground(new Color(0xF4, 0xF6, 0xF9));
+        setBackground(new Color(0xF2, 0xF4, 0xF8));
 
         add(createTopRibbon(), BorderLayout.NORTH);
 
-        JPanel centerPanel = new JPanel(new BorderLayout(0, 12));
-        centerPanel.setOpaque(false);
-        centerPanel.add(createInputCard(), BorderLayout.NORTH);
-        centerPanel.add(createForensicSplit(), BorderLayout.CENTER);
+        JPanel mainStack = new JPanel(new BorderLayout(0, 12));
+        mainStack.setOpaque(false);
 
-        add(centerPanel, BorderLayout.CENTER);
+        JPanel upperStack = new JPanel(new BorderLayout(0, 12));
+        upperStack.setOpaque(false);
+        upperStack.add(createInputCard(), BorderLayout.NORTH);
+        upperStack.add(createSiteSafetyCard(), BorderLayout.CENTER);
+
+        mainStack.add(upperStack, BorderLayout.NORTH);
+        mainStack.add(createForensicSplit(), BorderLayout.CENTER);
+
+        add(mainStack, BorderLayout.CENTER);
     }
 
     private JPanel createTopRibbon() {
@@ -159,11 +177,11 @@ public class ThreatScannerPanel extends JPanel {
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setOpaque(false);
 
-        JLabel titleLabel = new JLabel("Enter URL or Message to Scan");
+        JLabel titleLabel = new JLabel("URL & Message Scanner");
         titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
         titleLabel.setForeground(new Color(0x26, 0x32, 0x38));
 
-        JLabel shortcutHint = new JLabel("Cmd+V / Ctrl+V supported");
+        JLabel shortcutHint = new JLabel("Cmd+V / Ctrl+V supported  •  Alt+V for 1-Click Check");
         shortcutHint.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         shortcutHint.setForeground(new Color(0x78, 0x90, 0x9C));
 
@@ -178,7 +196,7 @@ public class ThreatScannerPanel extends JPanel {
         inputArea.setBackground(new Color(0xFA, 0xFB, 0xFD));
         inputArea.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(0xCF, 0xD8, 0xDC), 1),
-                new EmptyBorder(8, 10, 8, 10)
+                new EmptyBorder(7, 10, 7, 10)
         ));
         inputArea.setText("https://www.google.com/search?q=cybersecurity");
 
@@ -194,7 +212,7 @@ public class ThreatScannerPanel extends JPanel {
         clearBtn.addActionListener(e -> inputArea.setText(""));
         actionRow.add(clearBtn);
 
-        JButton pasteAndAnalyzeBtn = createStyledButton("Paste & Check", new Color(0x00, 0x89, 0x7B), Color.WHITE, new VectorIcon(VectorIcon.Type.LIGHTNING, 13, Color.WHITE));
+        JButton pasteAndAnalyzeBtn = createStyledButton("Paste & Check", new Color(0x00, 0x79, 0x6B), Color.WHITE, new VectorIcon(VectorIcon.Type.LIGHTNING, 13, Color.WHITE));
         pasteAndAnalyzeBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
         pasteAndAnalyzeBtn.addActionListener(e -> {
             pasteFromClipboard();
@@ -202,7 +220,7 @@ public class ThreatScannerPanel extends JPanel {
         });
         actionRow.add(pasteAndAnalyzeBtn);
 
-        JButton analyzeBtn = createStyledButton("Analyze Threat", new Color(0x0D, 0x47, 0xA1), Color.WHITE, new VectorIcon(VectorIcon.Type.SHIELD, 13, Color.WHITE));
+        JButton analyzeBtn = createStyledButton("Check Link Safety", new Color(0xC0, 0x18, 0x18), Color.WHITE, new VectorIcon(VectorIcon.Type.SHIELD, 13, Color.WHITE));
         analyzeBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
         analyzeBtn.addActionListener(e -> executeAnalysis());
         actionRow.add(analyzeBtn);
@@ -211,31 +229,95 @@ public class ThreatScannerPanel extends JPanel {
         return card;
     }
 
+    /**
+     * McAfee WebAdvisor-inspired Site Safety Report Card with Java 2D Risk Gauge Bar
+     * and 3-Layer Protection Status Pills.
+     */
+    private JPanel createSiteSafetyCard() {
+        JPanel card = createRoundedCard();
+        card.setLayout(new BorderLayout(16, 10));
+        card.setBorder(new EmptyBorder(14, 18, 14, 18));
+
+        // Left: Large Shield + Verdict Headline + Confidence Meaning
+        JPanel leftSummary = new JPanel(new BorderLayout(12, 0));
+        leftSummary.setOpaque(false);
+
+        safetyShieldIcon = new JLabel(new VectorIcon(VectorIcon.Type.SHIELD, 36, new Color(0x1B, 0x5E, 0x20)));
+        leftSummary.add(safetyShieldIcon, BorderLayout.WEST);
+
+        JPanel textCol = new JPanel(new GridLayout(2, 1, 0, 2));
+        textCol.setOpaque(false);
+
+        safetyHeadlineLabel = new JLabel("Web Protection Ready");
+        safetyHeadlineLabel.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        safetyHeadlineLabel.setForeground(new Color(0x21, 0x25, 0x29));
+
+        safetyConfidenceLabel = new JLabel("Submit a URL or copy a link to inspect safety confidence");
+        safetyConfidenceLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        safetyConfidenceLabel.setForeground(new Color(0x54, 0x6E, 0x7A));
+
+        textCol.add(safetyHeadlineLabel);
+        textCol.add(safetyConfidenceLabel);
+        leftSummary.add(textCol, BorderLayout.CENTER);
+
+        card.add(leftSummary, BorderLayout.WEST);
+
+        // Center: Java 2D Risk Meter Gauge
+        JPanel gaugeWrapper = new JPanel(new BorderLayout(0, 4));
+        gaugeWrapper.setOpaque(false);
+        JLabel gaugeTitle = new JLabel("Threat Risk Meter (0% Safe  —  40% Caution  —  75%+ Phishing)");
+        gaugeTitle.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+        gaugeTitle.setForeground(new Color(0x60, 0x7D, 0x8B));
+        gaugeTitle.setHorizontalAlignment(SwingConstants.CENTER);
+
+        riskGaugeBar = new ThreatGaugeBar();
+        gaugeWrapper.add(gaugeTitle, BorderLayout.NORTH);
+        gaugeWrapper.add(riskGaugeBar, BorderLayout.CENTER);
+
+        card.add(gaugeWrapper, BorderLayout.CENTER);
+
+        // Right: 3-Layer Protection Checks
+        JPanel layersPanel = new JPanel(new GridLayout(3, 1, 0, 4));
+        layersPanel.setOpaque(false);
+
+        layerBlacklistPill = createLayerLabel("Blacklist: Standby", new Color(0x54, 0x6E, 0x7A));
+        layerCloudPill = createLayerLabel("Cloud Intel: Standby", new Color(0x54, 0x6E, 0x7A));
+        layerMlPill = createLayerLabel("ML Engine: Standby", new Color(0x54, 0x6E, 0x7A));
+
+        layersPanel.add(layerBlacklistPill);
+        layersPanel.add(layerCloudPill);
+        layersPanel.add(layerMlPill);
+
+        card.add(layersPanel, BorderLayout.EAST);
+
+        return card;
+    }
+
+    private JLabel createLayerLabel(String text, Color fg) {
+        JLabel lbl = new JLabel(text);
+        lbl.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        lbl.setForeground(fg);
+        lbl.setIcon(new VectorIcon(VectorIcon.Type.CHECK, 10, fg));
+        lbl.setIconTextGap(6);
+        return lbl;
+    }
+
     private JPanel createForensicSplit() {
         JPanel split = new JPanel(new GridLayout(1, 2, 12, 0));
         split.setOpaque(false);
 
-        // Left: Threat Verdict & Reasons
+        // Left: Why this verdict was given
         JPanel indicatorsCard = createRoundedCard();
         indicatorsCard.setLayout(new BorderLayout(0, 8));
         indicatorsCard.setBorder(new EmptyBorder(12, 16, 12, 16));
 
-        JPanel topInd = new JPanel(new BorderLayout(0, 4));
-        topInd.setOpaque(false);
-        JLabel indHeader = new JLabel("Threat Assessment & Reasons");
+        JLabel indHeader = new JLabel("Why This Verdict? (Security Findings)");
         indHeader.setFont(new Font("Segoe UI", Font.BOLD, 12));
         indHeader.setForeground(new Color(0x26, 0x32, 0x38));
-
-        verdictSummaryLabel = new JLabel("Ready to analyze");
-        verdictSummaryLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        verdictSummaryLabel.setForeground(new Color(0x45, 0x5A, 0x64));
-
-        topInd.add(indHeader, BorderLayout.NORTH);
-        topInd.add(verdictSummaryLabel, BorderLayout.SOUTH);
-        indicatorsCard.add(topInd, BorderLayout.NORTH);
+        indicatorsCard.add(indHeader, BorderLayout.NORTH);
 
         indicatorsListModel = new DefaultListModel<>();
-        indicatorsListModel.addElement("• Click 'Paste & Check' or 'Analyze Threat' to inspect a link.");
+        indicatorsListModel.addElement("• Click 'Paste & Check' or 'Check Link Safety' to inspect any URL.");
         JList<String> indicatorsList = new JList<>(indicatorsListModel);
         indicatorsList.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         indicatorsList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -255,7 +337,7 @@ public class ThreatScannerPanel extends JPanel {
         card.setLayout(new BorderLayout(0, 8));
         card.setBorder(new EmptyBorder(12, 16, 12, 16));
 
-        JLabel tileHeader = new JLabel("URL Lexical Metrics (12 Features)");
+        JLabel tileHeader = new JLabel("URL Structure Telemetry (12 Core Signals)");
         tileHeader.setFont(new Font("Segoe UI", Font.BOLD, 12));
         tileHeader.setForeground(new Color(0x26, 0x32, 0x38));
         card.add(tileHeader, BorderLayout.NORTH);
@@ -284,14 +366,14 @@ public class ThreatScannerPanel extends JPanel {
             };
             p.setOpaque(false);
             p.setBackground(new Color(0xF8, 0xFA, 0xFC));
-            p.setBorder(new EmptyBorder(6, 8, 6, 8));
+            p.setBorder(new EmptyBorder(5, 8, 5, 8));
 
             JLabel title = new JLabel(titles[i]);
             title.setFont(new Font("Segoe UI", Font.PLAIN, 10));
             title.setForeground(new Color(0x78, 0x90, 0x9C));
 
             JLabel val = new JLabel("0");
-            val.setFont(new Font("Segoe UI", Font.BOLD, 14));
+            val.setFont(new Font("Segoe UI", Font.BOLD, 13));
             val.setForeground(new Color(0x26, 0x32, 0x38));
 
             p.add(title, BorderLayout.NORTH);
@@ -304,6 +386,66 @@ public class ThreatScannerPanel extends JPanel {
 
         card.add(grid, BorderLayout.CENTER);
         return card;
+    }
+
+    /**
+     * Custom Java 2D Risk Gauge Bar showing Safe (Green), Caution (Amber), and Phishing (Crimson) zones
+     * with a crisp white needle marker at the exact risk score.
+     */
+    private static class ThreatGaugeBar extends JComponent {
+        private double riskScore = 0.0;
+
+        public ThreatGaugeBar() {
+            setPreferredSize(new Dimension(220, 22));
+        }
+
+        public void setRiskScore(double riskScore) {
+            this.riskScore = Math.max(0.0, Math.min(1.0, riskScore));
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            int w = getWidth();
+            int h = 12;
+            int y = (getHeight() - h) / 2;
+
+            // Background rounded track
+            g2.setColor(new Color(0xE0, 0xE0, 0xE0));
+            g2.fill(new RoundRectangle2D.Double(0, y, w, h, h, h));
+
+            // 3 colored risk zones clipped to rounded track
+            Shape oldClip = g2.getClip();
+            g2.setClip(new RoundRectangle2D.Double(0, y, w, h, h, h));
+
+            int safeW = (int) (w * 0.40);
+            int warnW = (int) (w * 0.35);
+            int phishW = w - safeW - warnW;
+
+            g2.setColor(new Color(0x2E, 0x7D, 0x32)); // Safe green (0-40%)
+            g2.fillRect(0, y, safeW, h);
+
+            g2.setColor(new Color(0xEF, 0x6C, 0x00)); // Caution amber (40-75%)
+            g2.fillRect(safeW, y, warnW, h);
+
+            g2.setColor(new Color(0xC6, 0x28, 0x28)); // Phishing crimson (75-100%)
+            g2.fillRect(safeW + warnW, y, phishW, h);
+
+            g2.setClip(oldClip);
+
+            // Draw crisp position needle
+            int markerX = (int) Math.round(riskScore * (w - 8)) + 4;
+            g2.setColor(Color.WHITE);
+            g2.fillOval(markerX - 7, y - 3, 14, h + 6);
+            g2.setColor(new Color(0x18, 0x1A, 0x20));
+            g2.setStroke(new BasicStroke(2f));
+            g2.drawOval(markerX - 7, y - 3, 14, h + 6);
+
+            g2.dispose();
+        }
     }
 
     private JPanel createRoundedCard() {
@@ -383,15 +525,9 @@ public class ThreatScannerPanel extends JPanel {
 
         area.addMouseListener(new MouseAdapter() {
             @Override
-            public void mousePressed(MouseEvent e) {
-                showPopup(e);
-            }
-
+            public void mousePressed(MouseEvent e) { showPopup(e); }
             @Override
-            public void mouseReleased(MouseEvent e) {
-                showPopup(e);
-            }
-
+            public void mouseReleased(MouseEvent e) { showPopup(e); }
             private void showPopup(MouseEvent e) {
                 if (e.isPopupTrigger()) {
                     popup.show(e.getComponent(), e.getX(), e.getY());
@@ -451,12 +587,9 @@ public class ThreatScannerPanel extends JPanel {
 
     private void handleRoleSwitch() {
         int idx = roleDropdown.getSelectedIndex();
-        User user;
-        if (idx == 1) {
-            user = new AdminUser(2, "admin_operator", "admin@phishguard.internal");
-        } else {
-            user = new StandardUser(1, "sec_analyst", "analyst@phishguard.internal");
-        }
+        User user = (idx == 1)
+                ? new AdminUser(2, "admin_operator", "admin@phishguard.internal")
+                : new StandardUser(1, "sec_analyst", "analyst@phishguard.internal");
         if (onRoleChanged != null) {
             onRoleChanged.accept(user);
         }
@@ -469,12 +602,9 @@ public class ThreatScannerPanel extends JPanel {
             return;
         }
 
-        ScannableItem item;
-        if (singleUrlRadio.isSelected()) {
-            item = new UrlSubmission(raw, ScanSource.MANUAL);
-        } else {
-            item = new MessageSubmission(raw, ScanSource.MANUAL);
-        }
+        ScannableItem item = singleUrlRadio.isSelected()
+                ? new UrlSubmission(raw, ScanSource.MANUAL)
+                : new MessageSubmission(raw, ScanSource.MANUAL);
 
         try {
             ScanResult result = engine.classify(item);
@@ -504,10 +634,45 @@ public class ThreatScannerPanel extends JPanel {
             }
         }
 
+        // Update McAfee-style Site Safety Card
         ThreatStatus status = result.getStatusMark();
-        verdictSummaryLabel.setText(String.format("%s — Risk Confidence: %.1f%% (%s)",
-                status.getLabel(), result.getRiskScore() * 100.0, result.getDetectionEngine()));
-        verdictSummaryLabel.setForeground(Color.decode(status.getHexColor()));
+        Color statusColor = Color.decode(status.getHexColor());
+        riskGaugeBar.setRiskScore(result.getRiskScore());
+
+        switch (status) {
+            case SAFE -> {
+                safetyShieldIcon.setIcon(new VectorIcon(VectorIcon.Type.CHECK, 36, statusColor));
+                safetyHeadlineLabel.setText("This link is SAFE to browse");
+            }
+            case SUSPICIOUS -> {
+                safetyShieldIcon.setIcon(new VectorIcon(VectorIcon.Type.ALERT, 36, statusColor));
+                safetyHeadlineLabel.setText("CAUTION: Suspicious characteristics");
+            }
+            case PHISHING -> {
+                safetyShieldIcon.setIcon(new VectorIcon(VectorIcon.Type.CROSS, 36, statusColor));
+                safetyHeadlineLabel.setText("DANGEROUS: Phishing Threat Blocked");
+            }
+        }
+        safetyHeadlineLabel.setForeground(statusColor);
+        safetyConfidenceLabel.setText(result.getConfidenceMeaningLabel());
+        safetyConfidenceLabel.setForeground(new Color(0x37, 0x47, 0x4F));
+
+        // Update 3-Layer Protection Pills
+        String engineName = result.getDetectionEngine();
+        if ("BLACKLIST".equals(engineName)) {
+            setLayerState(layerBlacklistPill, "Blacklist: MATCHED", new Color(0xB7, 0x1C, 0x1C), VectorIcon.Type.CROSS);
+            setLayerState(layerCloudPill, "Cloud Intel: Bypassed", new Color(0x78, 0x90, 0x9C), VectorIcon.Type.PAUSE);
+            setLayerState(layerMlPill, "ML Engine: Bypassed", new Color(0x78, 0x90, 0x9C), VectorIcon.Type.PAUSE);
+        } else if ("CLOUD_API".equals(engineName)) {
+            setLayerState(layerBlacklistPill, "Blacklist: CLEAR", new Color(0x1B, 0x5E, 0x20), VectorIcon.Type.CHECK);
+            setLayerState(layerCloudPill, "Cloud Intel: " + status.getLabel(), statusColor, VectorIcon.Type.ALERT);
+            setLayerState(layerMlPill, "ML Engine: Standby", new Color(0x78, 0x90, 0x9C), VectorIcon.Type.CHECK);
+        } else {
+            setLayerState(layerBlacklistPill, "Blacklist: CLEAR", new Color(0x1B, 0x5E, 0x20), VectorIcon.Type.CHECK);
+            setLayerState(layerCloudPill, "Cloud Intel: CLEAR", new Color(0x1B, 0x5E, 0x20), VectorIcon.Type.CHECK);
+            setLayerState(layerMlPill, String.format("ML Engine: %.1f%% %s", result.getVerdictConfidencePercent(), status.getLabel()), statusColor,
+                    status == ThreatStatus.SAFE ? VectorIcon.Type.CHECK : (status == ThreatStatus.SUSPICIOUS ? VectorIcon.Type.ALERT : VectorIcon.Type.CROSS));
+        }
 
         indicatorsListModel.clear();
         List<String> indicators = result.getTopRiskIndicators();
@@ -518,6 +683,12 @@ public class ThreatScannerPanel extends JPanel {
         } else {
             indicatorsListModel.addElement("• Standard domain structure evaluated. No anomalous heuristics.");
         }
+    }
+
+    private void setLayerState(JLabel lbl, String text, Color color, VectorIcon.Type iconType) {
+        lbl.setText(text);
+        lbl.setForeground(color);
+        lbl.setIcon(new VectorIcon(iconType, 10, color));
     }
 
     public void setInputText(String text) {

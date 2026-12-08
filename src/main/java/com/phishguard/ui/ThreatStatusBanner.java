@@ -10,15 +10,14 @@ import java.awt.geom.RoundRectangle2D;
 import java.util.function.Consumer;
 
 /**
- * Clean, high-contrast top status banner displaying verdict, risk confidence,
- * active engine, and Start/Stop Auto-Scan controls.
+ * McAfee WebAdvisor / Browser Protection style top security header.
+ * Clearly communicates Protection status, Verdict, and exact Confidence Meaning.
  */
 public class ThreatStatusBanner extends JPanel {
 
     private final JLabel brandLabel;
     private final JLabel statusMarkBadge;
     private final JLabel confidenceBadge;
-    private final JLabel engineBadge;
     private final JLabel urlPreviewLabel;
     private final JButton toggleAutoScanBtn;
     private final JButton toggleBadgeVisibilityBtn;
@@ -32,40 +31,41 @@ public class ThreatStatusBanner extends JPanel {
         this.onToggleMonitoring = onToggleMonitoring;
         this.onToggleBadgeVisibility = onToggleBadgeVisibility;
 
-        setLayout(new BorderLayout(16, 0));
+        setLayout(new BorderLayout(14, 0));
         setOpaque(true);
-        setBackground(new Color(0x13, 0x17, 0x22));
-        setBorder(new EmptyBorder(10, 18, 10, 18));
+        setBackground(new Color(0x18, 0x1A, 0x20)); // McAfee-inspired obsidian dark header
+        setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 2, 0, new Color(0xC0, 0x18, 0x18)), // Signature security crimson accent line
+                new EmptyBorder(10, 18, 10, 18)
+        ));
 
-        // Left: Brand + Verdict + Confidence + Engine
-        JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        // Left: Brand Shield + Verdict Pill + Clear Confidence Meaning
+        JPanel leftPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         leftPanel.setOpaque(false);
 
         brandLabel = new JLabel("PHISHGUARD");
-        brandLabel.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 16, new Color(0x64, 0xB5, 0xF6)));
-        brandLabel.setIconTextGap(7);
-        brandLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        brandLabel.setForeground(new Color(0x64, 0xB5, 0xF6));
+        brandLabel.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 18, new Color(0xE5, 0x39, 0x35)));
+        brandLabel.setIconTextGap(8);
+        brandLabel.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        brandLabel.setForeground(Color.WHITE);
 
-        statusMarkBadge = createPillBadge("READY", new Color(0x1B, 0x5E, 0x20), new VectorIcon(VectorIcon.Type.CHECK, 12, Color.WHITE));
-        confidenceBadge = createPillBadge("RISK: --", new Color(0x26, 0x32, 0x38), null);
-        engineBadge = createPillBadge("LOCAL_ML", new Color(0x26, 0x32, 0x38), null);
+        statusMarkBadge = createPillBadge("PROTECTED", new Color(0x1B, 0x5E, 0x20), new VectorIcon(VectorIcon.Type.CHECK, 12, Color.WHITE));
+        confidenceBadge = createPillBadge("Confidence: Ready", new Color(0x2A, 0x2F, 0x3A), null);
 
         leftPanel.add(brandLabel);
         leftPanel.add(statusMarkBadge);
         leftPanel.add(confidenceBadge);
-        leftPanel.add(engineBadge);
 
         // Center: Inspected URL preview
-        urlPreviewLabel = new JLabel("Ready to scan URLs or clipboard links");
+        urlPreviewLabel = new JLabel("Web & Clipboard Protection Active");
         urlPreviewLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        urlPreviewLabel.setForeground(new Color(0xB0, 0xBE, 0xC5));
+        urlPreviewLabel.setForeground(new Color(0xB0, 0xB8, 0xC4));
 
         // Right: Auto-Scan & Badge toggles
         JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         rightPanel.setOpaque(false);
 
-        toggleAutoScanBtn = createHeaderButton("Stop Auto-Scan", new Color(0xB7, 0x1C, 0x1C), Color.WHITE, new VectorIcon(VectorIcon.Type.STOP, 11, Color.WHITE));
+        toggleAutoScanBtn = createHeaderButton("Protection: ON", new Color(0x1B, 0x5E, 0x20), Color.WHITE, new VectorIcon(VectorIcon.Type.SHIELD, 12, Color.WHITE));
         toggleAutoScanBtn.setFont(new Font("Segoe UI", Font.BOLD, 11));
         toggleAutoScanBtn.addActionListener(e -> {
             isMonitoring = !isMonitoring;
@@ -75,10 +75,10 @@ public class ThreatStatusBanner extends JPanel {
             }
         });
 
-        toggleBadgeVisibilityBtn = createHeaderButton("Badge: ON", new Color(0x26, 0x32, 0x38), new Color(0xCF, 0xD8, 0xDC), null);
+        toggleBadgeVisibilityBtn = createHeaderButton("Pop-up: ON", new Color(0x2A, 0x2F, 0x3A), new Color(0xD0, 0xD7, 0xDE), null);
         toggleBadgeVisibilityBtn.addActionListener(e -> {
             isBadgeVisible = !isBadgeVisible;
-            toggleBadgeVisibilityBtn.setText(isBadgeVisible ? "Badge: ON" : "Badge: OFF");
+            toggleBadgeVisibilityBtn.setText(isBadgeVisible ? "Pop-up: ON" : "Pop-up: OFF");
             if (onToggleBadgeVisibility != null) {
                 onToggleBadgeVisibility.accept(isBadgeVisible);
             }
@@ -146,17 +146,17 @@ public class ThreatStatusBanner extends JPanel {
     public void setMonitoringState(boolean monitoring) {
         this.isMonitoring = monitoring;
         if (!monitoring) {
-            toggleAutoScanBtn.setText("Start Auto-Scan");
-            toggleAutoScanBtn.setIcon(new VectorIcon(VectorIcon.Type.PLAY, 11, Color.WHITE));
-            toggleAutoScanBtn.setBackground(new Color(0x1B, 0x5E, 0x20));
+            toggleAutoScanBtn.setText("Protection: PAUSED");
+            toggleAutoScanBtn.setIcon(new VectorIcon(VectorIcon.Type.PAUSE, 11, Color.WHITE));
+            toggleAutoScanBtn.setBackground(new Color(0x45, 0x5A, 0x64));
             statusMarkBadge.setText("PAUSED");
             statusMarkBadge.setIcon(new VectorIcon(VectorIcon.Type.PAUSE, 11, Color.WHITE));
             statusMarkBadge.setBackground(new Color(0x45, 0x5A, 0x64));
         } else {
-            toggleAutoScanBtn.setText("Stop Auto-Scan");
-            toggleAutoScanBtn.setIcon(new VectorIcon(VectorIcon.Type.STOP, 11, Color.WHITE));
-            toggleAutoScanBtn.setBackground(new Color(0xB7, 0x1C, 0x1C));
-            statusMarkBadge.setText("ACTIVE");
+            toggleAutoScanBtn.setText("Protection: ON");
+            toggleAutoScanBtn.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 11, Color.WHITE));
+            toggleAutoScanBtn.setBackground(new Color(0x1B, 0x5E, 0x20));
+            statusMarkBadge.setText("PROTECTED");
             statusMarkBadge.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 11, Color.WHITE));
             statusMarkBadge.setBackground(new Color(0x1B, 0x5E, 0x20));
         }
@@ -178,16 +178,14 @@ public class ThreatStatusBanner extends JPanel {
             case PHISHING -> statusMarkBadge.setIcon(new VectorIcon(VectorIcon.Type.CROSS, 12, Color.WHITE));
         }
 
-        confidenceBadge.setText(String.format("RISK: %.1f%%", result.getRiskScore() * 100.0));
+        confidenceBadge.setText(result.getConfidenceMeaningLabel());
         confidenceBadge.setBackground(statusBg.darker());
 
-        engineBadge.setText(result.getDetectionEngine());
-
         String url = result.getUrl();
-        if (url != null && url.length() > 55) {
-            url = url.substring(0, 52) + "...";
+        if (url != null && url.length() > 48) {
+            url = url.substring(0, 45) + "...";
         }
-        urlPreviewLabel.setText((url != null ? url : "N/A") + "  (Scans: " + ScanResult.getTotalScansInSession() + ")");
+        urlPreviewLabel.setText((url != null ? url : "N/A") + "  •  Scans: " + ScanResult.getTotalScansInSession());
 
         repaint();
     }

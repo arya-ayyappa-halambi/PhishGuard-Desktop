@@ -75,7 +75,7 @@ public class AuditLogPanel extends JPanel {
         add(toolbar, BorderLayout.NORTH);
 
         // Data Table Configuration
-        String[] columns = {"Scan ID", "Target URL", "Source", "Engine", "Risk Score", "Status Mark", "Inspected At"};
+        String[] columns = {"Scan ID", "Target URL", "Source", "Engine", "Verdict Confidence", "Status Mark", "Inspected At"};
         tableModel = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -167,12 +167,15 @@ public class AuditLogPanel extends JPanel {
                         continue;
                     }
                 }
+                String confText = r.getStatusMark() == ThreatStatus.SAFE
+                        ? String.format("%.1f%% Safe", r.getVerdictConfidencePercent())
+                        : String.format("%.1f%% Threat", r.getRiskScore() * 100.0);
                 tableModel.addRow(new Object[]{
                         r.getScanId(),
                         r.getUrl(),
                         r.getSourceType().getDisplayName(),
                         r.getDetectionEngine(),
-                        String.format("%.1f%%", r.getRiskScore() * 100.0),
+                        confText,
                         r.getStatusMark().getLabel(),
                         r.getScannedAt() != null ? r.getScannedAt().toString().replace('T', ' ') : ""
                 });

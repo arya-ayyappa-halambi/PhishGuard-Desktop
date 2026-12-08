@@ -10,14 +10,16 @@ import java.awt.geom.RoundRectangle2D;
 import java.util.function.Consumer;
 
 /**
- * High-definition desktop corner status badge with vector icons (zero emojis),
- * clean typography, smooth rounded borders, and direct pause/resume action.
+ * McAfee WebAdvisor-inspired floating browser protection pop-up widget.
+ * Displays crisp shield status, clear verdict ("SAFE TO BROWSE" / "CAUTION" / "DANGEROUS"),
+ * and unambiguous confidence meaning.
  */
 public class FloatingStatusBadge extends JWindow {
 
     private final JLabel iconLabel;
     private final JLabel statusLabel;
-    private final JLabel detailsLabel;
+    private final JLabel confidenceLabel;
+    private final JLabel urlLabel;
     private final JPanel badgePanel;
     private final JButton toggleScanBtn;
     private final Consumer<Boolean> onToggleMonitoring;
@@ -36,33 +38,38 @@ public class FloatingStatusBadge extends JWindow {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(getBackground());
-                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 16, 16));
-                g2.setColor(new Color(255, 255, 255, 45));
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 14, 14));
+                g2.setColor(new Color(255, 255, 255, 55));
                 g2.setStroke(new BasicStroke(1.2f));
-                g2.draw(new RoundRectangle2D.Double(1, 1, getWidth() - 2, getHeight() - 2, 16, 16));
+                g2.draw(new RoundRectangle2D.Double(1, 1, getWidth() - 2, getHeight() - 2, 14, 14));
                 g2.dispose();
             }
         };
         badgePanel.setOpaque(false);
-        badgePanel.setBorder(new EmptyBorder(10, 16, 10, 16));
+        badgePanel.setBorder(new EmptyBorder(10, 14, 10, 14));
         badgePanel.setBackground(new Color(0x1B, 0x5E, 0x20));
 
         iconLabel = new JLabel();
-        iconLabel.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 24, Color.WHITE));
+        iconLabel.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 28, Color.WHITE));
 
-        JPanel textPanel = new JPanel(new GridLayout(2, 1, 0, 2));
+        JPanel textPanel = new JPanel(new GridLayout(3, 1, 0, 1));
         textPanel.setOpaque(false);
 
-        statusLabel = new JLabel("PHISHGUARD AUTO-SCAN ACTIVE");
+        statusLabel = new JLabel("WEB PROTECTION ACTIVE");
         statusLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
         statusLabel.setForeground(Color.WHITE);
 
-        detailsLabel = new JLabel("Monitoring clipboard streams in real-time...");
-        detailsLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        detailsLabel.setForeground(new Color(0xE0, 0xE0, 0xE0));
+        confidenceLabel = new JLabel("Monitoring copied links...");
+        confidenceLabel.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        confidenceLabel.setForeground(new Color(0xFF, 0xFF, 0xFF, 230));
+
+        urlLabel = new JLabel("PhishGuard Browser Shield");
+        urlLabel.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+        urlLabel.setForeground(new Color(0xE0, 0xE0, 0xE0));
 
         textPanel.add(statusLabel);
-        textPanel.add(detailsLabel);
+        textPanel.add(confidenceLabel);
+        textPanel.add(urlLabel);
 
         toggleScanBtn = new JButton("Pause") {
             @Override
@@ -107,16 +114,18 @@ public class FloatingStatusBadge extends JWindow {
         this.isMonitoring = monitoring;
         if (!monitoring) {
             badgePanel.setBackground(new Color(0x37, 0x47, 0x4F));
-            iconLabel.setIcon(new VectorIcon(VectorIcon.Type.PAUSE, 22, Color.WHITE));
-            statusLabel.setText("AUTO-SCAN SUSPENDED");
-            detailsLabel.setText("Clipboard monitoring is currently paused.");
+            iconLabel.setIcon(new VectorIcon(VectorIcon.Type.PAUSE, 26, Color.WHITE));
+            statusLabel.setText("PROTECTION PAUSED");
+            confidenceLabel.setText("Clipboard scanning suspended");
+            urlLabel.setText("Click Resume to re-enable");
             toggleScanBtn.setText("Resume");
             toggleScanBtn.setIcon(new VectorIcon(VectorIcon.Type.PLAY, 10, Color.WHITE));
         } else {
             badgePanel.setBackground(new Color(0x1B, 0x5E, 0x20));
-            iconLabel.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 22, Color.WHITE));
-            statusLabel.setText("AUTO-SCAN ACTIVE");
-            detailsLabel.setText("Listening for copied URLs...");
+            iconLabel.setIcon(new VectorIcon(VectorIcon.Type.SHIELD, 26, Color.WHITE));
+            statusLabel.setText("WEB PROTECTION ACTIVE");
+            confidenceLabel.setText("Listening for copied links...");
+            urlLabel.setText("PhishGuard Browser Shield");
             toggleScanBtn.setText("Pause");
             toggleScanBtn.setIcon(new VectorIcon(VectorIcon.Type.PAUSE, 10, Color.WHITE));
         }
@@ -129,29 +138,30 @@ public class FloatingStatusBadge extends JWindow {
         if (result == null) return;
 
         ThreatStatus status = result.getStatusMark();
-        String colorHex = status.getHexColor();
-        badgePanel.setBackground(Color.decode(colorHex));
+        badgePanel.setBackground(Color.decode(status.getHexColor()));
 
         switch (status) {
             case SAFE -> {
-                iconLabel.setIcon(new VectorIcon(VectorIcon.Type.CHECK, 24, Color.WHITE));
-                statusLabel.setText("SAFE LINK VERIFIED");
+                iconLabel.setIcon(new VectorIcon(VectorIcon.Type.CHECK, 28, Color.WHITE));
+                statusLabel.setText("SAFE TO BROWSE");
             }
             case SUSPICIOUS -> {
-                iconLabel.setIcon(new VectorIcon(VectorIcon.Type.ALERT, 24, Color.WHITE));
-                statusLabel.setText("SUSPICIOUS LINK FLAGGED");
+                iconLabel.setIcon(new VectorIcon(VectorIcon.Type.ALERT, 28, Color.WHITE));
+                statusLabel.setText("CAUTION: SUSPICIOUS SITE");
             }
             case PHISHING -> {
-                iconLabel.setIcon(new VectorIcon(VectorIcon.Type.CROSS, 24, Color.WHITE));
-                statusLabel.setText("CRITICAL PHISHING BLOCKED");
+                iconLabel.setIcon(new VectorIcon(VectorIcon.Type.CROSS, 28, Color.WHITE));
+                statusLabel.setText("DANGEROUS: PHISHING BLOCKED");
             }
         }
 
+        confidenceLabel.setText(result.getConfidenceMeaningLabel());
+
         String shortUrl = result.getUrl();
-        if (shortUrl.length() > 36) {
-            shortUrl = shortUrl.substring(0, 33) + "...";
+        if (shortUrl.length() > 42) {
+            shortUrl = shortUrl.substring(0, 39) + "...";
         }
-        detailsLabel.setText(String.format("%s | Confidence: %.1f%%", shortUrl, result.getRiskScore() * 100.0));
+        urlLabel.setText(shortUrl + "  [" + result.getDetectionEngine() + "]");
 
         pack();
         positionInBottomRight();
@@ -160,7 +170,7 @@ public class FloatingStatusBadge extends JWindow {
         if (autoDismissTimer != null && autoDismissTimer.isRunning()) {
             autoDismissTimer.stop();
         }
-        autoDismissTimer = new Timer(6000, e -> {
+        autoDismissTimer = new Timer(6500, e -> {
             if (isMonitoring) {
                 setVisible(false);
             }
@@ -178,8 +188,8 @@ public class FloatingStatusBadge extends JWindow {
         int screenWidth = bounds.width - insets.right;
         int screenHeight = bounds.height - insets.bottom;
 
-        int width = Math.max(360, getPreferredSize().width);
-        int height = Math.max(58, getPreferredSize().height);
+        int width = Math.max(380, getPreferredSize().width);
+        int height = Math.max(68, getPreferredSize().height);
 
         setSize(width, height);
         setLocation(screenWidth - width - 20, screenHeight - height - 20);

@@ -66,6 +66,32 @@ public class ScanResult {
         totalScansInSession = 0;
     }
 
+    /**
+     * Returns the confidence percentage FOR the assigned verdict:
+     * - SAFE: (1 - riskScore) * 100 (e.g., 2.5% risk -> 97.5% Safe Confidence)
+     * - SUSPICIOUS / PHISHING: riskScore * 100 (e.g., 91.6% Phishing Risk)
+     */
+    public double getVerdictConfidencePercent() {
+        if (statusMark == ThreatStatus.SAFE) {
+            return (1.0 - riskScore) * 100.0;
+        }
+        return riskScore * 100.0;
+    }
+
+    /**
+     * Returns a human-clear explanation of what the confidence percentage represents and for how much.
+     */
+    public String getConfidenceMeaningLabel() {
+        double riskPct = riskScore * 100.0;
+        if (statusMark == ThreatStatus.SAFE) {
+            return String.format("%.1f%% Safe Confidence (%.1f%% Threat Risk)", 100.0 - riskPct, riskPct);
+        } else if (statusMark == ThreatStatus.SUSPICIOUS) {
+            return String.format("%.1f%% Suspicious Risk (Caution Advised)", riskPct);
+        } else {
+            return String.format("%.1f%% Phishing Confidence (High Threat)", riskPct);
+        }
+    }
+
     public List<String> getTopRiskIndicators() {
         return Collections.unmodifiableList(topRiskIndicators);
     }
