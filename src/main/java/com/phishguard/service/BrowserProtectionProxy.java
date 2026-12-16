@@ -41,7 +41,14 @@ public class BrowserProtectionProxy {
     private ExecutorService workerPool;
 
     private final Set<String> sessionAllowedHosts = ConcurrentHashMap.newKeySet();
+    private final Set<String> sessionBlockedHosts = ConcurrentHashMap.newKeySet();
     private final Set<String> sessionAllowedUrls = ConcurrentHashMap.newKeySet();
+
+    private static final Set<String> TRUSTED_INFRA_SUFFIXES = Set.of(
+            ".google.com", ".googleapis.com", ".gstatic.com", ".youtube.com", ".googlevideo.com",
+            ".apple.com", ".icloud.com", ".mzstatic.com", ".microsoft.com", ".live.com", ".office.com",
+            ".github.com", ".githubusercontent.com", ".cloudflare.com", ".mozilla.org", ".digicert.com"
+    );
 
     public BrowserProtectionProxy(HybridThreatEngine engine, Consumer<ScanResult> onThreatInspected) {
         this(engine, onThreatInspected, DEFAULT_PORT);
@@ -149,19 +156,30 @@ public class BrowserProtectionProxy {
             } catch (NumberFormatException ignored) {}
         }
 
-        if (!sessionAllowedHosts.contains(host.toLowerCase())) {
+        String lowerHost = host.toLowerCase();
+        if (sessionBlockedHosts.contains(lowerHost)) {
+            clientOut.write("HTTP/1.1 403 Forbidden by PhishGuard\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
+            clientOut.flush();
+            return;
+        }
+
+        if (!sessionAllowedHosts.contains(lowerHost) && !isTrustedInfraHost(lowerHost)) {
             try {
                 ScanResult result = engine.classify(new UrlSubmission("https://" + host, ScanSource.MANUAL));
                 notifyUI(result);
 
-                if (result.getStatusMark() != ThreatStatus.SAFE) {
+                // Only interrupt with a modal prompt for high-confidence PHISHING (not background SUSPICIOUS)
+                if (result.getStatusMark() == ThreatStatus.PHISHING) {
                     boolean allow = promptUserAllow("https://" + host, result);
                     if (!allow) {
+                        sessionBlockedHosts.add(lowerHost);
                         clientOut.write("HTTP/1.1 403 Forbidden by PhishGuard\r\nContent-Length: 0\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1));
                         clientOut.flush();
                         return;
                     }
-                    sessionAllowedHosts.add(host.toLowerCase());
+                    sessionAllowedHosts.add(lowerHost);
+                } else {
+                    sessionAllowedHosts.add(lowerHost);
                 }
             } catch (Exception ignored) {}
         }
@@ -296,6 +314,15 @@ public class BrowserProtectionProxy {
                 </html>
                 """.formatted(bg, escapeHtml(url), bg, result.getStatusMark().getLabel(),
                 escapeHtml(result.getConfidenceMeaningLabel()), reasonsHtml.toString(), allowHref);
+    }
+
+    private boolean isTrustedInfraHost(String host) {
+        for (String suffix : TRUSTED_INFRA_SUFFIXES) {
+            if (host.equals(suffix.substring(1)) || host.endsWith(suffix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String escapeHtml(String s) {
