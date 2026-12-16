@@ -54,9 +54,9 @@ public class MainFrame extends JFrame {
 
         setLayout(new BorderLayout());
 
-        // 1. Desktop Badge & Banner with bi-directional Start/Stop & Proxy sync
+        // 1. Desktop Badge & Banner with bi-directional Start/Stop sync
         floatingBadge = new FloatingStatusBadge(this::handleToggleMonitoring);
-        statusBanner = new ThreatStatusBanner(this::handleToggleMonitoring, this::handleToggleBadgeVisibility, this::handleToggleProxy);
+        statusBanner = new ThreatStatusBanner(this::handleToggleMonitoring, this::handleToggleBadgeVisibility);
         add(statusBanner, BorderLayout.NORTH);
 
         // 2. Tabbed Workspace
@@ -82,7 +82,7 @@ public class MainFrame extends JFrame {
         tabbedPane.addTab("Blacklist & Batch Scanner", blacklistPanel);
 
         // Tab 4: Safe Browser & Link Guard (100% Java)
-        safeBrowserPanel = new SafeBrowserPanel(engine, this::handleNewScanResult);
+        safeBrowserPanel = new SafeBrowserPanel(engine, this::handleNewScanResult, this::handleToggleProxy);
         tabbedPane.addTab("Safe Browser & Link Guard", safeBrowserPanel);
 
         add(tabbedPane, BorderLayout.CENTER);
@@ -188,14 +188,13 @@ public class MainFrame extends JFrame {
     private void handleToggleProxy(boolean start) {
         if (start) {
             boolean ok = browserProxy.startProxy();
-            statusBanner.setProxyState(ok);
+            safeBrowserPanel.setProxyState(ok);
             if (ok) {
                 JOptionPane.showMessageDialog(this,
-                        "Pure-Java Browser Protection Proxy is now ACTIVE on 127.0.0.1:8888.\n\n" +
-                                "To protect Safari, Chrome, Edge, or Firefox:\n" +
-                                "Set HTTP/HTTPS Proxy to 127.0.0.1 Port 8888 in your browser or macOS Network Settings.\n" +
-                                "PhishGuard will intercept dangerous links and ask before opening them.",
-                        "Web Proxy Active (127.0.0.1:8888)",
+                        "Local Java Proxy is now ACTIVE on 127.0.0.1:8888.\n\n" +
+                                "Only confirmed PHISHING sites will trigger a warning prompt (at most 1 at a time).\n" +
+                                "Remember to turn off macOS Wi-Fi Proxies when closing PhishGuard.",
+                        "Browser Proxy Active (127.0.0.1:8888)",
                         JOptionPane.INFORMATION_MESSAGE);
             } else {
                 JOptionPane.showMessageDialog(this,
@@ -205,7 +204,7 @@ public class MainFrame extends JFrame {
             }
         } else {
             browserProxy.stopProxy();
-            statusBanner.setProxyState(false);
+            safeBrowserPanel.setProxyState(false);
         }
     }
 

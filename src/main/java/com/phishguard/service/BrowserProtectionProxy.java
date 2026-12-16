@@ -18,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -43,6 +44,7 @@ public class BrowserProtectionProxy {
     private final Set<String> sessionAllowedHosts = ConcurrentHashMap.newKeySet();
     private final Set<String> sessionBlockedHosts = ConcurrentHashMap.newKeySet();
     private final Set<String> sessionAllowedUrls = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean promptOpen = new AtomicBoolean(false);
 
     private static final Set<String> TRUSTED_INFRA_SUFFIXES = Set.of(
             ".google.com", ".googleapis.com", ".gstatic.com", ".youtube.com", ".googlevideo.com",
@@ -254,33 +256,42 @@ public class BrowserProtectionProxy {
 
     private boolean promptUserAllow(String url, ScanResult result) {
         if (GraphicsEnvironment.isHeadless()) return false;
+        // Never stack multiple modal popups: if one is already open, block background retries silently
+        if (!promptOpen.compareAndSet(false, true)) {
+            return false;
+        }
         CompletableFuture<Boolean> decision = new CompletableFuture<>();
         SwingUtilities.invokeLater(() -> {
-            StringBuilder reasons = new StringBuilder();
-            for (String r : result.getTopRiskIndicators()) {
-                reasons.append("• ").append(r).append("\n");
+            try {
+                StringBuilder reasons = new StringBuilder();
+                for (String r : result.getTopRiskIndicators()) {
+                    reasons.append("• ").append(r).append("\n");
+                }
+                Object[] options = {"Block & Stay Safe", "Open Anyway"};
+                int choice = JOptionPane.showOptionDialog(
+                        null,
+                        "PhishGuard intercepted a dangerous site:\n\n" +
+                                "Target: " + url + "\n" +
+                                "Verdict: " + result.getStatusMark().getLabel() + "\n" +
+                                "Assessment: " + result.getConfidenceMeaningLabel() + "\n\n" +
+                                "Reasons:\n" + reasons + "\n" +
+                                "Block this site or open it anyway?",
+                        "PhishGuard Browser Warning",
+                        JOptionPane.YES_NO_OPTION,
+                        JOptionPane.WARNING_MESSAGE,
+                        null,
+                        options,
+                        options[0]
+                );
+                decision.complete(choice == 1);
+            } finally {
+                promptOpen.set(false);
             }
-            Object[] options = {"Block & Stay Safe", "Open Anyway"};
-            int choice = JOptionPane.showOptionDialog(
-                    null,
-                    "PhishGuard Browser Protection intercepted a dangerous connection:\n\n" +
-                            "Target: " + url + "\n" +
-                            "Verdict: " + result.getStatusMark().getLabel() + "\n" +
-                            "Assessment: " + result.getConfidenceMeaningLabel() + "\n\n" +
-                            "Reasons:\n" + reasons + "\n" +
-                            "Do you want to block this site or open it anyway?",
-                    "PhishGuard Browser Warning",
-                    JOptionPane.YES_NO_OPTION,
-                    JOptionPane.WARNING_MESSAGE,
-                    null,
-                    options,
-                    options[0]
-            );
-            decision.complete(choice == 1);
         });
         try {
             return decision.get();
         } catch (Exception e) {
+            promptOpen.set(false);
             return false;
         }
     }

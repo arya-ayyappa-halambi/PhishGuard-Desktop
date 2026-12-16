@@ -37,17 +37,27 @@ public class SafeBrowserPanel extends JPanel {
 
     private final HybridThreatEngine engine;
     private final Consumer<ScanResult> onLinkInspected;
+    private final Consumer<Boolean> onToggleProxy;
 
     private final JTextField urlBar;
     private final JButton loadScanBtn;
     private final JButton sampleSearchBtn;
+    private final JButton proxyToggleBtn;
     private final JLabel statusInfoLabel;
     private final JEditorPane linkViewerPane;
     private final HttpClient httpClient;
+    private boolean proxyActive = false;
 
     public SafeBrowserPanel(HybridThreatEngine engine, Consumer<ScanResult> onLinkInspected) {
+        this(engine, onLinkInspected, null);
+    }
+
+    public SafeBrowserPanel(HybridThreatEngine engine,
+                            Consumer<ScanResult> onLinkInspected,
+                            Consumer<Boolean> onToggleProxy) {
         this.engine = engine;
         this.onLinkInspected = onLinkInspected;
+        this.onToggleProxy = onToggleProxy;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(6))
                 .followRedirects(HttpClient.Redirect.NORMAL)
@@ -122,8 +132,40 @@ public class SafeBrowserPanel extends JPanel {
 
         add(viewerCard, BorderLayout.CENTER);
 
+        // Optional Footer: Local Browser Proxy toggle (keeps top header simple)
+        JPanel footer = new JPanel(new BorderLayout(10, 0));
+        footer.setOpaque(false);
+        JLabel proxyHint = new JLabel("Tip: Click any link above to inspect & open safely, or enable the local Java proxy (127.0.0.1:8888) for external browsers.");
+        proxyHint.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        proxyHint.setForeground(new Color(0x60, 0x7D, 0x8B));
+
+        proxyToggleBtn = createStyledButton("Browser Proxy: OFF", new Color(0x45, 0x5A, 0x64), Color.WHITE);
+        proxyToggleBtn.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        proxyToggleBtn.addActionListener(e -> {
+            proxyActive = !proxyActive;
+            setProxyState(proxyActive);
+            if (this.onToggleProxy != null) {
+                this.onToggleProxy.accept(proxyActive);
+            }
+        });
+
+        footer.add(proxyHint, BorderLayout.WEST);
+        footer.add(proxyToggleBtn, BorderLayout.EAST);
+        add(footer, BorderLayout.SOUTH);
+
         // Load initial sample view so it's immediately useful
         loadSampleAnnotatedPage();
+    }
+
+    public void setProxyState(boolean active) {
+        this.proxyActive = active;
+        if (active) {
+            proxyToggleBtn.setText("Browser Proxy: ON (8888)");
+            proxyToggleBtn.setBackground(new Color(0x0D, 0x47, 0xA1));
+        } else {
+            proxyToggleBtn.setText("Browser Proxy: OFF");
+            proxyToggleBtn.setBackground(new Color(0x45, 0x5A, 0x64));
+        }
     }
 
     private void loadSampleAnnotatedPage() {
