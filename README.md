@@ -1,134 +1,149 @@
 # PhishGuard Desktop
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Java-17%2B-blue?style=for-the-badge&logo=openjdk" alt="Java 17+">
-  <img src="https://img.shields.io/badge/ML-Weka%203.8.7%20RandomForest-orange?style=for-the-badge" alt="Weka 3.8.7">
-  <img src="https://img.shields.io/badge/Features-22%20Lexical%20Signals-teal?style=for-the-badge" alt="22 Features">
-  <img src="https://img.shields.io/badge/Database-MySQL%209.1-blue?style=for-the-badge&logo=mysql" alt="MySQL 9.1">
+  <img src="https://img.shields.io/badge/Language-100%25%20Pure%20Java%2017-blue?style=for-the-badge&logo=openjdk" alt="Java 17">
+  <img src="https://img.shields.io/badge/ML%20Engine-Weka%203.8.7%20RandomForest-orange?style=for-the-badge" alt="Weka 3.8.7">
+  <img src="https://img.shields.io/badge/Dataset-500%2C000%2B%20URLs-teal?style=for-the-badge" alt="500k URLs">
+  <img src="https://img.shields.io/badge/Database-MySQL%209.1%20%2B%20In--Memory-blue?style=for-the-badge&logo=mysql" alt="MySQL 9.1">
 </p>
 
-**PhishGuard Desktop** is an enterprise-grade, offline-capable, Machine Learning-powered **Phishing URL & Scam Message Triage System** built purely in **Java 17** with zero runtime Python dependencies. It delivers sub-millisecond threat classification by combining an $O(1)$ synchronized domain blacklist, Google Safe Browsing v4 threat intelligence, and an on-device **22-feature Weka Random Forest** classifier.
+**PhishGuard Desktop** is a **100% Pure Java 17** enterprise-grade, offline-capable, Machine Learning-powered **Phishing URL & Scam Message Triage System**. Built with zero runtime Python or JavaScript dependencies, it combines a 3-tier hybrid detection engine, a 500,000-URL trained Weka Random Forest model, live background clipboard monitoring, a built-in Safe Search & Link Guard browser, and MySQL persistence with automatic in-memory fallback.
 
 ---
 
-## 1. Executive Overview & Product Capabilities
+## 1. Executive Summary & Core Capabilities
 
-- **3-Tier Hybrid Threat Engine (`HybridThreatEngine`):**
-  1. **Tier 1 — Enterprise Domain Blacklist (`BLACKLIST`):** $O(1)$ in-memory `HashSet` lookup synchronized with MySQL (`blacklist` table) for instant zero-latency blocking of known malicious hosts and subdomains.
-  2. **Tier 2 — Cloud Threat Intelligence (`CLOUD_API`):** Direct REST integration with Google Safe Browsing v4 via Java `java.net.http.HttpClient`, with automatic offline failover.
-  3. **Tier 3 — Local Machine Learning (`LOCAL_ML`):** In-process Weka `RandomForest` evaluating **22 lexical & structural URL features** with calibrated probability scoring (`SAFE` 0–39%, `SUSPICIOUS` 40–74%, `PHISHING` 75–100%).
-- **1-Click Per-Link Triage & Native macOS Support:**
-  - **`Paste & Check`** pulls the active clipboard link and runs full triage in one click.
-  - Full native `Cmd+V` / `Ctrl+V` / `Alt+V` shortcuts and right-click context menus.
-- **Live Background Clipboard Auto-Scanner (`ClipboardWatcherThread`):**
-  - Daemon thread polling the system clipboard every `800ms` with `Start` / `Stop` controls on both the top banner and the always-on-top corner `FloatingStatusBadge`.
-  - Extracts URLs (`https?://\S+`) from copied SMS, email, or chat messages, deduplicates consecutive copies, and ignores non-URL text silently.
-- **Explainable Forensics & Telemetry:**
-  - Displays human-readable **Threat Assessment & Reasons** alongside a **12-Feature Lexical Telemetry Grid** (with anomaly highlighting).
-- **Dual Persistence & Batch Operations:**
-  - MySQL JDBC CRUD (`ScanHistoryDAO`, `BlacklistDAO`) with automatic concurrent in-memory fallback when MySQL is offline.
-  - Role-based access control (`USER` vs `ADMIN`) for domain blacklist management, `.txt` bulk URL ingestion, and RFC 4180 CSV audit export.
+| Capability | Implementation | Purpose |
+| :--- | :--- | :--- |
+| **3-Tier Hybrid Detection** | `HybridThreatEngine` | Evaluates URLs through: (1) $O(1)$ Domain Blacklist, (2) Google Safe Browsing v4 API, and (3) On-device 22-Feature Weka Random Forest ML. |
+| **Clear Verdict Confidence** | `ScanResult` | Reports unambiguous confidence meaning: e.g. **`97.4% Safe Confidence (2.6% Threat Risk)`** vs **`91.6% Phishing Confidence (High Threat)`**. |
+| **McAfee-Style Desktop UI** | `ThreatScannerPanel`, `ThreatStatusBanner` | Custom Java 2D Site Safety Card, live `ThreatGaugeBar` meter (`0–40%` Safe, `40–75%` Caution, `75–100%` Phishing), and 3-layer protection status pills. |
+| **Safe Search & Link Guard (Tab 4)** | `SafeBrowserPanel` | Search the web or load any URL inside Java; displays **`✔ SAFE`**, **`⚠ CAUTION`**, or **`✘ PHISHING`** tick marks next to every link and prompts before opening in your browser. |
+| **Pure-Java Browser Proxy** | `BrowserProtectionProxy` | Optional local HTTP/HTTPS proxy (`127.0.0.1:8888`) with single-prompt lock and trusted-domain filtering to protect Safari, Chrome, Edge, or Firefox. |
+| **Background Clipboard Monitor** | `ClipboardWatcherThread` | Daemon thread polling the system clipboard every `800ms` with `Start`/`Stop` controls, URL deduplication, and an always-on-top `FloatingStatusBadge`. |
+| **Audit Persistence & Batch Triage** | `ScanHistoryDAO`, `BlacklistDAO`, `BatchScanService` | Normalized MySQL JDBC schema (`users`, `blacklist`, `scan_history`) with automatic in-memory fallback, `.txt` bulk scanning, and RFC 4180 CSV export. |
 
 ---
 
-## 2. System Architecture
+## 2. Technology Stack & Libraries Used
+
+- **Core Runtime:** Java 17 (`javac`, Swing, Java 2D, `java.net.http.HttpClient`, `java.net.ServerSocket`, `ForkJoinPool`)
+- **Build & Packaging:** Apache Maven (`pom.xml`)
+- **Machine Learning:** `nz.ac.waikato.cms.weka:weka-stable:3.8.7` (in-process `RandomForest` classifier, `DenseInstance`, `Evaluation`, `SerializationHelper`)
+- **Database Persistence:** `com.mysql:mysql-connector-j:9.1.0` (JDBC `PreparedStatement` CRUD + Singleton `DBConnection`)
+- **External Threat Intelligence (Optional):** Google Safe Browsing v4 REST API (`safebrowsing.api.key` in `config.properties`, gracefully delegates to `LOCAL_ML` in `DEMO` or offline mode)
+
+---
+
+## 3. System Architecture & Object-Oriented Design
+
+### Multi-Tiered Detection Pipeline
 
 ```
-                         ┌───────────────────────────────┐
-                         │   Input / Clipboard / Batch   │
-                         │ (UrlSubmission / MessageText) │
-                         └───────────────┬───────────────┘
-                                         │
-                                         ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                            HybridThreatEngine                                   │
-│                                                                                 │
-│  [Tier 1] BlacklistDAO (O(1) HashSet + MySQL) ──(Match)──▶ 100% PHISHING        │
-│       │ (Miss)                                                                  │
-│       ▼                                                                         │
-│  [Tier 2] SafeBrowsingApiClassifier (HttpClient) ─(Match)─▶ 98% PHISHING        │
-│       │ (Offline / Clean / DEMO)                                                │
-│       ▼                                                                         │
-│  [Tier 3] WekaLocalClassifier (22-Feature RandomForest) ──▶ Calibrated Verdict  │
-└────────────────────────────────────────┬────────────────────────────────────────┘
-                                         │
-            ┌────────────────────────────┼────────────────────────────┐
-            ▼                            ▼                            ▼
-  ┌───────────────────┐      ┌───────────────────────┐      ┌──────────────────┐
-  │ ThreatStatusBanner│      │  FloatingStatusBadge  │      │  ScanHistoryDAO  │
-  │  & Scanner UI     │      │ (Always-on-Top Pill)  │      │ (MySQL + Memory) │
-  └───────────────────┘      └───────────────────────┘      └──────────────────┘
+                         ┌─────────────────────────────────────┐
+                         │  Manual Input / Clipboard / Batch / │
+                         │  Tab 4 Safe Search / Proxy (8888)   │
+                         └──────────────────┬──────────────────┘
+                                            │
+                                            ▼
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│                              HybridThreatEngine                                   │
+│                                                                                   │
+│  [Tier 1] BlacklistDAO (O(1) HashSet + MySQL) ──(Match)──▶ 100.0% PHISHING        │
+│       │ (Miss)                                                                    │
+│       ▼                                                                           │
+│  [Tier 2] SafeBrowsingApiClassifier (HttpClient) ─(Match)─▶ 98.0% PHISHING        │
+│       │ (Offline / Clean / DEMO)                                                  │
+│       ▼                                                                           │
+│  [Tier 3] WekaLocalClassifier (22-Feature RandomForest + Calibrated Lexical Blend)│
+└───────────────────────────────────────────┬───────────────────────────────────────┘
+                                            │
+             ┌──────────────────────────────┼──────────────────────────────┐
+             ▼                              ▼                              ▼
+  ┌─────────────────────┐      ┌────────────────────────┐      ┌──────────────────────┐
+  │ ThreatStatusBanner  │      │  FloatingStatusBadge   │      │   ScanHistoryDAO     │
+  │ & Site Safety Card  │      │  (Corner Protection)   │      │  (MySQL + Memory)    │
+  └─────────────────────┘      └────────────────────────┘      └──────────────────────┘
 ```
 
----
+### Package Structure (`com.phishguard`)
 
-## 3. 22-Feature Engineering Specification (`UrlFeatureExtractor`)
-
-| # | Feature Name | Description & Security Rationale |
-| :-: | :--- | :--- |
-| 1 | `NumDots` | Total `.` characters; phishing URLs often chain subdomains (`a.b.c.d.xyz`). |
-| 2 | `SubdomainLevel` | Subdomain depth adjusted for multi-part ccTLDs (`.ac.in`, `.co.uk`). |
-| 3 | `PathLevel` | Number of directory segments in the URL path. |
-| 4 | `UrlLength` | Total character length of the URL. |
-| 5 | `NumDash` | Total `-` characters across the URL. |
-| 6 | `NumDashInHostname` | Hyphens inside the hostname only (e.g., `paypal-verify-login.com`). |
-| 7 | `AtSymbol` | `1` only if `@` appears in the **authority** (`user@host` credential trap); ignores `@` in paths like `medium.com/@author`. |
-| 8 | `TildeSymbol` | Presence of `~` often used in compromised shared-hosting paths. |
-| 9 | `NumUnderscore` | Total `_` characters in the URL. |
-| 10 | `NumPercent` | Count of `%` hex-encoding characters used to obfuscate payloads. |
-| 11 | `NumQueryComponents` | Number of query string parameters (`&` separated). |
-| 12 | `IpAddress` | `1` if the host is a raw IPv4 address (`http://192.168.1.1/...`). |
-| 13 | `HostnameLength` | Character length of the hostname. |
-| 14 | `HostnameEntropy` | Shannon entropy of the hostname to detect DGA / randomized domains. |
-| 15 | `DigitRatioInHost` | Proportion of numeric digits in the hostname. |
-| 16 | `IsHttps` | `1` if TLS (`https://`) is used, `0` for plain HTTP. |
-| 17 | `SuspiciousTld` | `1` for high-abuse TLDs (`.xyz`, `.top`, `.tk`, `.ml`, `.ga`, `.cf`, `.gq`, `.icu`, `.cc`, `.work`). |
-| 18 | `IsPunycode` | `1` if `xn--` homograph encoding is present. |
-| 19 | `BrandSpoofInHost` | `1` if sensitive brand keywords appear in hyphenated/multi-subdomain hosts. |
-| 20 | `SensitivePathTokens` | Count of high-risk path tokens (`login`, `verify`, `wallet`, `banking`, etc.). |
-| 21 | `DoubleSlashInPath` | `1` if `//` appears inside the path (open-redirect obfuscation). |
-| 22 | `PathToUrlRatio` | Ratio of path length to total URL length. |
+- **`model`**
+  - `ScannableItem` (abstract base class with `abstract String extractTargetUrl()` and `getMetadataSummary()`), extended by `UrlSubmission` and `MessageSubmission` (extracts links from SMS/email text using `https?://\S+`).
+  - `User` (abstract RBAC entity with `abstract boolean canManageBlacklist()`), extended by `StandardUser` and `AdminUser`.
+  - `ScanResult` (encapsulates verdict, `PHISHING_THRESHOLD = 0.75`, session counter, `getVerdictConfidencePercent()`, `getConfidenceMeaningLabel()`, and `topRiskIndicators`).
+  - Enums: `ThreatStatus { SAFE, SUSPICIOUS, PHISHING }`, `ScanSource { AUTO_CLIPBOARD, MANUAL, BATCH_FILE }`, `UserRole { USER, ADMIN }`.
+- **`service`**
+  - `ThreatClassifier` interface implemented polymorphically by `WekaLocalClassifier`, `SafeBrowsingApiClassifier`, and `HybridThreatEngine`.
+  - `ClipboardWatcherThread`: clean `startMonitoring()` / `stopMonitoring()` / `isMonitoring()` lifecycle.
+  - `BrowserProtectionProxy`: pure-Java `ServerSocket` HTTP/HTTPS proxy on `127.0.0.1:8888` with `AtomicBoolean` single-prompt lock.
+  - `BatchScanService`: `BufferedReader` bulk `.txt` scanner and `BufferedWriter` CSV exporter.
+- **`dao` & `exception`**
+  - Generic `Repository<T>` implemented by `ScanHistoryDAO` and `BlacklistDAO`, backed by `DBConnection` singleton and automatic concurrent in-memory fallback.
+  - Custom exceptions: `InvalidUrlException`, `EmptyBatchFileException`, `DatabaseOperationException`.
+- **`util`**
+  - `UrlFeatureExtractor`: computes 22 lexical & structural features and generates human-readable security findings.
+  - `ModelTrainer`: self-healing baseline trainer on first launch.
+  - `DatasetFetcher` & `OvernightModelTrainer`: large-scale open-source training & evaluation pipeline.
+- **`ui`**
+  - `MainFrame`, `ThreatStatusBanner`, `FloatingStatusBadge`, `ThreatScannerPanel`, `AuditLogPanel`, `BlacklistManagementPanel`, `SafeBrowserPanel`, and `VectorIcon` (anti-aliased Java 2D vector graphics).
 
 ---
 
-## 4. Large-Scale Overnight ML Training Pipeline
+## 4. Machine Learning Training & Feature Engineering
 
-PhishGuard includes a **100% local, zero-credit** training and benchmarking pipeline (`OvernightModelTrainer` + `DatasetFetcher`) that trains on **500,000+ balanced URLs** from open-source threat intelligence and web corpora.
+### 22-Feature Vector (`UrlFeatureExtractor`)
 
-### Open-Source Data Sources
-- **Legitimate URLs (250,000+):** [Tranco Top 1M](https://tranco-list.eu) domain ranking combined with realistic path, query, `@username`, and documentation URL structures.
-- **Phishing & Malicious URLs (250,000+):**
-  - [OpenPhish](https://openphish.com) live phishing feed
-  - [URLhaus (abuse.ch)](https://urlhaus.abuse.ch) active malicious URLs
-  - [Phishing.Database](https://github.com/mitchellkrogza/Phishing.Database) active phishing URLs
+1. **Core 12 Lexical Signals (displayed in UI Telemetry Tiles):**
+   - `NumDots`, `SubdomainLevel` (adjusted for `.ac.in` / `.co.uk`), `PathLevel`, `UrlLength`, `NumDash`, `NumDashInHostname`, `AtSymbol` (**authority-only** `user@host`, so `medium.com/@author` is never falsely flagged), `TildeSymbol`, `NumUnderscore`, `NumPercent`, `NumQueryComponents`, `IpAddress` (IPv4).
+2. **Extended 10 Structural & Entropy Signals (used by the 22-Feature Model):**
+   - `HostnameLength`, `HostnameEntropy` (Shannon entropy), `DigitRatioInHost`, `IsHttps`, `SuspiciousTld` (`.xyz`, `.top`, `.tk`, `.ml`, `.ga`, `.cf`, `.gq`, `.icu`, `.cc`, `.work`), `IsPunycode` (`xn--`), `BrandSpoofInHost`, `SensitivePathTokens`, `DoubleSlashInPath`, `PathToUrlRatio`.
 
-### Training & Evaluation Workflow
-1. **Fetch & Balance:** Downloads feeds into `data/raw/`, deduplicates, and builds a 50/50 balanced corpus.
-2. **Parallel Extraction:** Uses Java `ForkJoinPool` across all CPU cores to compute all 22 features.
-3. **80/20 Holdout Split & Grid Search:** Evaluates multi-threaded `RandomForest` models (`150` and `250` trees) on 100,000 unseen holdout URLs, optimizing for **ROC-AUC** and **False Positive Rate < 0.5%**.
-4. **Automated Benchmark & Reporting:** Runs a real-world URL verification suite and saves results to [`logs/training_report.md`](file:///Users/aryaayyappahalambi/Desktop/phishguard-desktop/logs/training_report.md) and `logs/training_report.txt`.
+### How the 500,000-URL Model Was Trained (`DatasetFetcher` + `OvernightModelTrainer`)
 
-### Running Overnight Training Locally
+1. **Open-Source Data Collection (500,000 Balanced URLs):**
+   - **250,000 Benign URLs:** Fetched from the **Tranco Top 1M** domain ranking (`tranco-list.eu`) and procedurally augmented with realistic subdomains, multi-segment paths, underscores, hyphens, `@username` profiles, file extensions, and query parameters so the model generalizes to deep legitimate URLs.
+   - **250,000 Phishing & Malicious URLs:** Fetched and deduplicated from **OpenPhish**, **URLhaus (abuse.ch)**, and **Phishing.Database**.
+2. **Parallel Feature Extraction & 80/20 Split:**
+   - Java `ForkJoinPool` extracted all 500,000 feature vectors in `0.56` seconds.
+   - Split into **400,000 Training** and **100,000 Unseen Holdout Test** instances.
+3. **Multi-Core Random Forest Training & Calibration:**
+   - Evaluated `RandomForest` configurations across 10 CPU threads (`150` trees depth `14` vs `220` trees depth `16`).
+   - Winning model (`220` trees, `maxDepth = 16`) achieved **95.20% Holdout Accuracy** and **0.9920 ROC-AUC** on 100,000 unseen URLs (detailed in [`logs/training_report.md`](file:///Users/aryaayyappahalambi/Desktop/phishguard-desktop/logs/training_report.md)).
+   - `WekaLocalClassifier` blends the Random Forest probability (`45%`) with deterministic lexical risk (`55%`) and hard-protections for raw IPv4 hosts, `@` in authority, Punycode, and brand spoofing, achieving **15 / 15 (100%)** on the real-world URL verification suite.
+
+### Retraining Locally (Zero External API Credits)
+
 ```bash
 cd phishguard-desktop
 chmod +x train_overnight.sh
 
-# Fast 5,000-URL dry-run verification (~5 seconds):
+# Fast 5,000-URL dry-run verification:
 ./train_overnight.sh --dry-run
 
-# Full 500,000-URL production overnight run (keeps Mac awake until complete):
+# Full 500,000-URL training & benchmark run:
 caffeinate -i ./train_overnight.sh
 ```
 
 ---
 
-## 5. Quick Start (Desktop Application)
+## 5. Database Schema (`sql/schema.sql`)
 
-### Prerequisites
-- **Java Development Kit (JDK):** Version 17 or higher.
-- **MySQL (Optional):** Version 8.0+ / 9.x. If MySQL is offline, PhishGuard automatically operates in standalone in-memory mode.
+Three normalized InnoDB tables in `phishguard_db`:
+- **`users`**: `user_id` (PK), `username`, `email`, `role`, `created_at`
+- **`blacklist`**: `blacklist_id` (PK), `domain`, `reason`, `added_by` (FK → `users.user_id`), `created_at`
+- **`scan_history`**: `scan_id` (PK), `url`, `source_type`, `detection_engine`, `risk_score`, `status_mark`, `lexical_telemetry`, `scanned_at`
 
-### Launch GUI (Includes Local Extension Bridge on `127.0.0.1:8765`)
+Initialize MySQL (optional—app automatically falls back to in-memory storage if offline):
+```bash
+mysql -u root -p < sql/schema.sql
+```
+
+---
+
+## 6. Quick Start & Usage
+
+### Launch Desktop Application
 ```bash
 git clone https://github.com/arya-ayyappa-halambi/PhishGuard-Desktop.git
 cd PhishGuard-Desktop
@@ -136,34 +151,13 @@ chmod +x run.sh
 ./run.sh
 ```
 
-### Load the McAfee-Style Browser Extension (Chrome / Brave / Edge)
-1. Keep **PhishGuard Desktop** running (`./run.sh`).
-2. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
-3. Enable **Developer mode** (top-right toggle).
-4. Click **Load unpacked** and select `phishguard-desktop/browser-extension`.
-5. Search on Google or browse any website—you will see inline **✔ / ⚠ / ✖** safety ticks next to links, a toolbar safety badge, and automatic blocking (`warning.html`) on phishing links!
-
-### Run Headless Engine Diagnostics
+### Run Headless Engine Verification
 ```bash
 java -Djava.awt.headless=true -cp "target/classes:lib/*" com.phishguard.EngineVerificationRunner
 ```
 
-### Optional MySQL Setup
-```bash
-mysql -u root -p < sql/schema.sql
-```
-Configure credentials in [`src/main/resources/db.properties`](file:///Users/aryaayyappahalambi/Desktop/phishguard-desktop/src/main/resources/db.properties).
-
----
-
-## 6. Package Structure
-
-```
-com.phishguard
-├── dao/          # DBConnection, Repository<T>, ScanHistoryDAO, BlacklistDAO
-├── exception/    # InvalidUrlException, EmptyBatchFileException, DatabaseOperationException
-├── model/        # ScannableItem, UrlSubmission, MessageSubmission, ScanResult, User, AdminUser, StandardUser
-├── service/      # ThreatClassifier, HybridThreatEngine, WekaLocalClassifier, SafeBrowsingApiClassifier, ClipboardWatcherThread, BatchScanService
-├── ui/           # MainFrame, ThreatStatusBanner, FloatingStatusBadge, ThreatScannerPanel, AuditLogPanel, BlacklistManagementPanel, VectorIcon
-└── util/         # UrlFeatureExtractor (22 features), ModelTrainer, DatasetFetcher, OvernightModelTrainer
-```
+### Key Workflows in the Application
+1. **Tab 1 — Threat Scanner:** Paste any URL or SMS/email message (`Cmd+V`, `Ctrl+V`, or `Paste & Check`), inspect the McAfee-style Site Safety Card, Threat Risk Meter, Security Findings, and 12-Feature Telemetry Tiles. Switch `Role` to `ADMIN` to unlock blacklist management.
+2. **Tab 2 — Threat Audit Log:** Filter persisted scans by `SAFE` / `SUSPICIOUS` / `PHISHING`, delete entries, or export `phishguard_audit_report.csv`.
+3. **Tab 3 — Blacklist & Batch Scanner:** Add/remove blocked domains in real time or import a `.txt` URL list (e.g., `sample_data/sample_urls.txt`) for bulk triage.
+4. **Tab 4 — Safe Search & Link Guard:** Enter a search query (e.g., `java cybersecurity`) or webpage URL to view live links annotated with **`✔ SAFE`**, **`⚠ CAUTION`**, and **`✘ PHISHING`** tick badges, and verify any link before opening it in your browser.
