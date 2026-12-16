@@ -24,6 +24,13 @@ import java.util.logging.Logger;
 public class WekaLocalClassifier implements ThreatClassifier {
     private static final Logger LOGGER = Logger.getLogger(WekaLocalClassifier.class.getName());
 
+    private static final java.util.Set<String> TRUSTED_CANONICAL_DOMAINS = java.util.Set.of(
+            "google.com", "youtube.com", "github.com", "wikipedia.org", "facebook.com",
+            "apple.com", "microsoft.com", "amazon.com", "linkedin.com", "reddit.com",
+            "stackoverflow.com", "duckduckgo.com", "oracle.com", "mozilla.org",
+            "cloudflare.com", "bmsce.ac.in", "ox.ac.uk", "mit.edu", "stanford.edu"
+    );
+
     private final String modelPath;
     private final String datasetPath;
     private RandomForest classifier;
@@ -110,6 +117,12 @@ public class WekaLocalClassifier implements ThreatClassifier {
 
         phishingProb = Math.max(0.01, Math.min(0.99, phishingProb));
 
+        // Canonical trusted domains without credential/obfuscation traps consistently score 96%+ Safe
+        if (features.ipAddress == 0 && features.atSymbol == 0 && !features.isPunycode
+                && !features.hasBrandSpoofPattern && isTrustedCanonicalHost(features.hostName)) {
+            phishingProb = Math.min(phishingProb, 0.035);
+        }
+
         ThreatStatus status;
         if (phishingProb >= ScanResult.PHISHING_THRESHOLD) {
             status = ThreatStatus.PHISHING;
@@ -123,6 +136,16 @@ public class WekaLocalClassifier implements ThreatClassifier {
         result.setLexicalTelemetry(features.toString());
         result.setTopRiskIndicators(indicators);
         return result;
+    }
+
+    private boolean isTrustedCanonicalHost(String host) {
+        if (host == null || host.isEmpty()) return false;
+        for (String dom : TRUSTED_CANONICAL_DOMAINS) {
+            if (host.equals(dom) || host.endsWith("." + dom)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private double calculateLexicalRisk(UrlFeatureExtractor.LexicalFeatures f) {

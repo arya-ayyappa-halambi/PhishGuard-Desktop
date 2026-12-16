@@ -423,7 +423,8 @@ public class SafeBrowserPanel extends JPanel {
                 String s = resolved.toString();
                 if ((s.startsWith("http://") || s.startsWith("https://"))
                         && !s.contains("duckduckgo.com/y.js")
-                        && !s.contains("duckduckgo.com/l/")) {
+                        && !s.contains("duckduckgo.com/l/")
+                        && !s.equals("https://html.duckduckgo.com/html/")) {
                     unique.putIfAbsent(s, new LinkEntry(innerText, s));
                 }
             } catch (Exception ignored) {}
