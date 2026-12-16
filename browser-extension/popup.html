@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body {
+      width: 320px;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #F4F6F9;
+      color: #181A20;
+    }
+    .header {
+      background: #181A20;
+      color: #fff;
+      padding: 12px 16px;
+      border-bottom: 3px solid #C01818;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.4px;
+    }
+    .conn {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 10px;
+      background: #2E7D32;
+      color: #fff;
+    }
+    .conn.offline {
+      background: #B71C1C;
+    }
+    .body {
+      padding: 14px 16px;
+    }
+    .verdict-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 12px;
+      border: 1px solid #DCE1E7;
+      margin-bottom: 12px;
+    }
+    .status-badge {
+      display: inline-block;
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #455A64;
+      margin-bottom: 6px;
+    }
+    .conf {
+      font-size: 12px;
+      font-weight: 600;
+      color: #37474F;
+      margin-bottom: 6px;
+    }
+    .url {
+      font-size: 11px;
+      color: #607D8B;
+      word-break: break-all;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      font-size: 12px;
+      font-weight: 600;
+      border-top: 1px solid #E5E8EC;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">PHISHGUARD</div>
+    <div class="conn" id="connPill">Checking...</div>
+  </div>
+  <div class="body">
+    <div class="verdict-card">
+      <div class="status-badge" id="statusBadge">INSPECTING...</div>
+      <div class="conf" id="confText">Analyzing active tab...</div>
+      <div class="url" id="tabUrl"></div>
+    </div>
+    <div class="toggle-row">
+      <span>Inline Search &amp; Link Ticks</span>
+      <input type="checkbox" id="ticksToggle" checked>
+    </div>
+    <div class="toggle-row">
+      <span>Block Phishing Navigation</span>
+      <input type="checkbox" id="blockToggle" checked>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

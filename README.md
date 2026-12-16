@@ -128,13 +128,20 @@ caffeinate -i ./train_overnight.sh
 - **Java Development Kit (JDK):** Version 17 or higher.
 - **MySQL (Optional):** Version 8.0+ / 9.x. If MySQL is offline, PhishGuard automatically operates in standalone in-memory mode.
 
-### Launch GUI
+### Launch GUI (Includes Local Extension Bridge on `127.0.0.1:8765`)
 ```bash
 git clone https://github.com/arya-ayyappa-halambi/PhishGuard-Desktop.git
 cd PhishGuard-Desktop
 chmod +x run.sh
 ./run.sh
 ```
+
+### Load the McAfee-Style Browser Extension (Chrome / Brave / Edge)
+1. Keep **PhishGuard Desktop** running (`./run.sh`).
+2. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
+3. Enable **Developer mode** (top-right toggle).
+4. Click **Load unpacked** and select `phishguard-desktop/browser-extension`.
+5. Search on Google or browse any website—you will see inline **✔ / ⚠ / ✖** safety ticks next to links, a toolbar safety badge, and automatic blocking (`warning.html`) on phishing links!
 
 ### Run Headless Engine Diagnostics
 ```bash

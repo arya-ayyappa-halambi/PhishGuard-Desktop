@@ -34,6 +34,10 @@ public class HybridThreatEngine implements ThreatClassifier {
 
     @Override
     public ScanResult classify(ScannableItem item) throws InvalidUrlException {
+        return classify(item, true);
+    }
+
+    public ScanResult classify(ScannableItem item, boolean persist) throws InvalidUrlException {
         if (item == null) {
             throw new InvalidUrlException("Item to inspect cannot be null.");
         }
@@ -45,7 +49,7 @@ public class HybridThreatEngine implements ThreatClassifier {
             ScanResult result = new ScanResult(targetUrl, item.getSource(), "BLACKLIST", 1.0, ThreatStatus.PHISHING);
             result.setLexicalTelemetry("Matched blocked domain in enterprise blacklist: " + host);
             result.addRiskIndicator("Domain explicitly blacklisted in enterprise security registry (" + host + ")");
-            persistResult(result);
+            if (persist) persistResult(result);
             return result;
         }
 
@@ -59,7 +63,7 @@ public class HybridThreatEngine implements ThreatClassifier {
             }
         }
 
-        persistResult(result);
+        if (persist) persistResult(result);
         return result;
     }
 

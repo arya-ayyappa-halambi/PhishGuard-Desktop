@@ -9,6 +9,7 @@ import com.phishguard.service.BatchScanService;
 import com.phishguard.service.BrowserProtectionProxy;
 import com.phishguard.service.ClipboardWatcherThread;
 import com.phishguard.service.HybridThreatEngine;
+import com.phishguard.service.LocalApiBridgeServer;
 
 import javax.swing.*;
 import javax.swing.text.DefaultEditorKit;
@@ -27,6 +28,7 @@ public class MainFrame extends JFrame {
     private final BatchScanService batchScanService;
     private final ClipboardWatcherThread clipboardWatcher;
     private final BrowserProtectionProxy browserProxy;
+    private final LocalApiBridgeServer extensionBridge;
 
     private User currentUser;
 
@@ -92,10 +94,13 @@ public class MainFrame extends JFrame {
         clipboardWatcher.startMonitoring();
 
         browserProxy = new BrowserProtectionProxy(engine, this::handleNewScanResult);
+        extensionBridge = new LocalApiBridgeServer(engine, this::handleNewScanResult);
+        extensionBridge.start();
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             clipboardWatcher.stopMonitoring();
             browserProxy.stopProxy();
+            extensionBridge.stop();
         }));
     }
 
