@@ -50,7 +50,8 @@ public class UrlFeatureExtractor {
 
     private static final Set<String> RISKY_HOST_KEYWORDS = new HashSet<>(Arrays.asList(
             "torrent", "ztorrent", "utorrent-free", "crack", "keygen", "warez", "nulled",
-            "modapk", "free-download", "get-free", "cheat", "airdrop", "claim-reward"
+            "modapk", "free-download", "get-free", "cheat", "airdrop", "claim-reward",
+            "pirate", "piratebay", "proxy"
     ));
 
     private static final String[] SENSITIVE_PATH_WORDS = {

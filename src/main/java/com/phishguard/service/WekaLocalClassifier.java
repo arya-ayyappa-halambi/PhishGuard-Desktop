@@ -137,6 +137,23 @@ public class WekaLocalClassifier implements ThreatClassifier {
             status = ThreatStatus.SAFE;
         }
 
+        // Ensure Security Findings always align with the final verdict (never show "clean" messages for SUSPICIOUS/PHISHING)
+        if (status != ThreatStatus.SAFE) {
+            indicators.removeIf(s -> s.startsWith("Verified HTTPS protocol") || s.startsWith("No deceptive lexical"));
+            if (mlProb >= 0.45) {
+                indicators.add(String.format("ML RandomForest detected phishing-like structural pattern (%.1f%% ML score)", mlProb * 100.0));
+            }
+            if (features.numDashInHostname == 1) {
+                indicators.add("Hyphenated untrusted hostname (" + features.hostName + ")");
+            }
+            if (features.hostnameEntropy >= 3.4 && features.hostnameEntropy <= 3.8) {
+                indicators.add(String.format("Elevated hostname character entropy (%.2f)", features.hostnameEntropy));
+            }
+            if (indicators.isEmpty()) {
+                indicators.add("Unverified domain flagged by combined ML and lexical risk scoring");
+            }
+        }
+
         ScanResult result = new ScanResult(targetUrl, item.getSource(), "LOCAL_ML", phishingProb, status);
         result.setLexicalTelemetry(features.toString());
         result.setTopRiskIndicators(indicators);
