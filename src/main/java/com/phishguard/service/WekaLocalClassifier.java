@@ -93,25 +93,29 @@ public class WekaLocalClassifier implements ThreatClassifier {
         }
 
         double lexicalRisk = calculateLexicalRisk(features);
-        double phishingProb = (0.45 * mlProb) + (0.55 * lexicalRisk);
+        // Stricter blend giving higher sensitivity to ML and lexical anomalies
+        double phishingProb = (0.55 * mlProb) + (0.45 * lexicalRisk);
 
         if (features.ipAddress > 0) {
-            phishingProb = Math.max(phishingProb, 0.88);
+            phishingProb = Math.max(phishingProb, 0.92);
         }
         if (features.atSymbol > 0) {
-            phishingProb = Math.max(phishingProb, 0.86);
+            phishingProb = Math.max(phishingProb, 0.90);
         }
         if (features.isPunycode) {
-            phishingProb = Math.max(phishingProb, 0.82);
+            phishingProb = Math.max(phishingProb, 0.88);
         }
         if (features.hasBrandSpoofPattern) {
-            phishingProb = Math.max(phishingProb, 0.84);
+            phishingProb = Math.max(phishingProb, 0.90);
+        }
+        if (features.hasRiskyHostKeyword) {
+            phishingProb = Math.max(phishingProb, features.digitRatioInHost > 0 ? 0.68 : 0.56);
         }
         if (features.hasSuspiciousTld) {
             if (features.numDashInHostname >= 2 || features.subdomainLevel >= 2) {
-                phishingProb = Math.max(phishingProb, 0.82);
+                phishingProb = Math.max(phishingProb, 0.86);
             } else {
-                phishingProb = Math.max(phishingProb, 0.52);
+                phishingProb = Math.max(phishingProb, 0.62);
             }
         }
 
@@ -119,7 +123,8 @@ public class WekaLocalClassifier implements ThreatClassifier {
 
         // Canonical trusted domains without credential/obfuscation traps consistently score 96%+ Safe
         if (features.ipAddress == 0 && features.atSymbol == 0 && !features.isPunycode
-                && !features.hasBrandSpoofPattern && isTrustedCanonicalHost(features.hostName)) {
+                && !features.hasBrandSpoofPattern && !features.hasRiskyHostKeyword
+                && isTrustedCanonicalHost(features.hostName)) {
             phishingProb = Math.min(phishingProb, 0.035);
         }
 
@@ -153,15 +158,17 @@ public class WekaLocalClassifier implements ThreatClassifier {
         if (f.ipAddress > 0) score += 0.55;
         if (f.atSymbol > 0) score += 0.50;
         if (f.isPunycode) score += 0.45;
-        if (f.hasBrandSpoofPattern) score += 0.40;
-        if (f.hasSuspiciousTld) score += 0.30;
-        if (f.subdomainLevel >= 3) score += 0.30;
-        else if (f.subdomainLevel == 2) score += 0.12;
-        if (f.numDashInHostname >= 3) score += 0.35;
-        else if (f.numDashInHostname == 2) score += 0.22;
-        if (!f.isHttps) score += 0.15;
-        if (f.tildeSymbol > 0) score += 0.12;
-        if (f.urlLength > 120 && f.numPercent > 4) score += 0.20;
+        if (f.hasBrandSpoofPattern) score += 0.45;
+        if (f.hasRiskyHostKeyword) score += 0.35;
+        if (f.hasSuspiciousTld) score += 0.35;
+        if (f.subdomainLevel >= 3) score += 0.35;
+        else if (f.subdomainLevel == 2) score += 0.15;
+        if (f.numDashInHostname >= 3) score += 0.38;
+        else if (f.numDashInHostname == 2) score += 0.25;
+        if (f.digitRatioInHost >= 0.15) score += 0.15;
+        if (!f.isHttps) score += 0.20;
+        if (f.tildeSymbol > 0) score += 0.15;
+        if (f.urlLength > 120 && f.numPercent > 4) score += 0.22;
         return Math.min(0.99, score);
     }
 }

@@ -48,6 +48,11 @@ public class UrlFeatureExtractor {
             "verify-account", "account-update", "secure-login", "signin-verify", "wallet-recover"
     ));
 
+    private static final Set<String> RISKY_HOST_KEYWORDS = new HashSet<>(Arrays.asList(
+            "torrent", "ztorrent", "utorrent-free", "crack", "keygen", "warez", "nulled",
+            "modapk", "free-download", "get-free", "cheat", "airdrop", "claim-reward"
+    ));
+
     private static final String[] SENSITIVE_PATH_WORDS = {
             "login", "signin", "verify", "update", "secure", "account", "confirm", "wallet", "auth", "banking", "password"
     };
@@ -84,6 +89,7 @@ public class UrlFeatureExtractor {
         public boolean hasSuspiciousTld;
         public boolean isPunycode;
         public boolean hasBrandSpoofPattern;
+        public boolean hasRiskyHostKeyword;
         public String hostName = "";
 
         /**
@@ -174,6 +180,13 @@ public class UrlFeatureExtractor {
                     }
                 }
 
+                for (String rk : RISKY_HOST_KEYWORDS) {
+                    if (f.hostName.contains(rk)) {
+                        f.hasRiskyHostKeyword = true;
+                        break;
+                    }
+                }
+
                 if (IP_PATTERN.matcher(host).matches()) {
                     f.ipAddress = 1.0;
                     f.subdomainLevel = 0.0;
@@ -254,6 +267,9 @@ public class UrlFeatureExtractor {
         }
         if (f.hasBrandSpoofPattern) {
             indicators.add("Deceptive brand-spoofing pattern detected in hostname");
+        }
+        if (f.hasRiskyHostKeyword) {
+            indicators.add("High-risk download/torrent/malware-associated keyword in hostname");
         }
         if (f.hasSuspiciousTld) {
             indicators.add("High-risk Top-Level Domain (.xyz, .top, .cc, etc.)");
