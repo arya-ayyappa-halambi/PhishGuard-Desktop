@@ -16,6 +16,7 @@ models/*.model
 models/*.bak
 data/*.csv
 data/raw/
+!data/training_dataset_showcase_1000.csv
 !sample_data/*.txt
 
 # Operating System & IDE artifacts
